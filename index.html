@@ -6271,11 +6271,34 @@ var QR_ASSET_RULES_ = [
   { key: 'STOCK', label: 'QR: STOCK', zone: 'BF#5 STOCK HOUSE', re: /\b(?:STOCKHOUSE|COKE|SINTER|LOAD\s*CELL)\b/i }
 ];
 
+var DEFAULT_QR_ZONE_IDS_ = {
+  "BF#5 BLT": "11jlIRVWiZuJygNvBhaEm7uUNGmJzzlxB",
+  "BF#5 CAST HOUSE DEDUSTING": "1eMB26eSSyvxxxy2eEK-g0hf1SRLqahkC",
+  "BF#5 CAST HOUSE EQUIPMENT": "1ACkqu9KkyKKFx4qj3R2mroT4iOdcjJSF",
+  "BF#5 CHILLER PLANT & FIRE FIGHTING": "1nkFTSBU4m5-QL7kRqJ0WidEe93P-xo1c",
+  "BF#5 IPT": "1m51MXt5QfMCvvr-6CxHwBrp_54AT1dcP",
+  "BF#5 LRS": "1KdeXyJ-m_1FvGq1wnNUC9sPjbLhy7vvX",
+  "BF#5 LTSS-1": "166n0EMrd88Z5skfKht1CguTneetpt5Yj",
+  "BF#5 LTSS-11": "18gtIdEbrC7QQ3YAV6edX0T38pl3TGpAV",
+  "BF#5 LTSS-4": "14NzevUz4BMNeqqKABaA3viP8ChZTbkO4",
+  "BF#5 LTSS-5": "1zqYTKSIetjEEkE9d7X7Sjud7l_SdpP7L",
+  "BF#5 LTSS-6": "1qUtsiRyoKvWCKUURQntD9bWq5vVeJqLs",
+  "BF#5 LTSS-7": "1RPrLExXYxdLXQ7UBcjHDBz7NZoJnpfCw",
+  "BF#5 NORTH SGP": "1pr4dVuv9YOajNOi0PB02dlOGI-Eg0G8H",
+  "BF#5 PCM": "1T6U1oKmQ8AoW5Zo-zrbQVyZI33dggCLF",
+  "BF#5 PUMP HOUSE": "1jgr-Vp4KrsZvdTDEJ64bT4_ixjjUHL3U",
+  "BF#5 RNC LAB SAMPLE SENDING M-C": "1Ii1crN9Y9Yw1GbmO7mAJkhpPowW09D-e",
+  "BF#5 STOVES": "1wfs61iqRkm8uD-mqSJYTl2KofyeYcL1m",
+  "BF#5 TLRS": "1OOKw5tCJGfA1HB10zj-Nwf7XxKPHSdn5",
+  "BF#5 UPS": "1x_P6Wk_u0oj1SZx0k92LQ2AKqOvZ3Aty",
+  "GENERAL": "1V95J-W49tRfykxyD-q2a7yXtt2HUFRu8"
+};
 function getCustomQrFolderIds_() {
   try {
-    return JSON.parse(localStorage.getItem('bf5_qr_zone_ids') || '{}') || {};
+    var custom = JSON.parse(localStorage.getItem('bf5_qr_zone_ids') || '{}') || {};
+    return Object.assign({}, DEFAULT_QR_ZONE_IDS_, custom);
   } catch (e) {
-    return {};
+    return Object.assign({}, DEFAULT_QR_ZONE_IDS_);
   }
 }
 
@@ -7265,7 +7288,135 @@ async function uploadFinalPdfToDrive() {
   var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '</body></html>';
+    '<script>
+// ===== CLOUD HISTORY ADAPTER (Apps Script first, /api/history & local fallback) =====
+function getCloudHistoryConfig_() {
+  var apiUrl = (typeof CLOUD_CONFIG_ !== 'undefined' && CLOUD_CONFIG_.apiUrl) || localStorage.getItem('bf5_cloud_url') || '';
+  var pin = (typeof CLOUD_CONFIG_ !== 'undefined' && CLOUD_CONFIG_.pin) || localStorage.getItem('bf5_cloud_pin') || '2026';
+  return { apiUrl: String(apiUrl || '').trim(), pin: String(pin || '').trim() };
+}
+
+function readLocalHistoryMap_() {
+  try {
+    return JSON.parse(localStorage.getItem('bf5_local_history') || '{}') || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+async function fetchHistoryDatesWithCloud_() {
+  var cfg = getCloudHistoryConfig_();
+  var dates = [];
+  if (cfg.apiUrl) {
+    try {
+      var sep = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
+      var r = await fetch(cfg.apiUrl + sep + 'action=listHistory&pin=' + encodeURIComponent(cfg.pin));
+      if (r && r.ok) {
+        var j = await r.json();
+        if (j && j.ok && Array.isArray(j.dates)) dates = j.dates;
+      }
+    } catch (e) {}
+  }
+  if (!dates.length && window.location.protocol.startsWith('http')) {
+    try {
+      var r2 = await fetch('/api/history');
+      if (r2 && r2.ok && (r2.headers.get('content-type') || '').indexOf('json') !== -1) {
+        var j2 = await r2.json();
+        if (j2 && Array.isArray(j2.dates)) dates = j2.dates;
+      }
+    } catch (e) {}
+  }
+  var localMap = readLocalHistoryMap_();
+  Object.keys(localMap).forEach(function(d) {
+    if (dates.indexOf(d) === -1) dates.push(d);
+  });
+  dates.sort().reverse();
+  return dates;
+}
+
+async function fetchHistoryRecordWithCloud_(dateStr) {
+  if (!dateStr) return null;
+  var cfg = getCloudHistoryConfig_();
+  if (cfg.apiUrl) {
+    try {
+      var sep = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
+      var r = await fetch(cfg.apiUrl + sep + 'action=getHistory&date=' + encodeURIComponent(dateStr) + '&pin=' + encodeURIComponent(cfg.pin));
+      if (r && r.ok) {
+        var j = await r.json();
+        if (j && j.ok && j.record) return j.record;
+      }
+    } catch (e) {}
+  }
+  if (window.location.protocol.startsWith('http')) {
+    try {
+      var r2 = await fetch('/api/history/' + encodeURIComponent(dateStr));
+      if (r2 && r2.ok && (r2.headers.get('content-type') || '').indexOf('json') !== -1) {
+        return await r2.json();
+      }
+    } catch (e) {}
+  }
+  var localMap = readLocalHistoryMap_();
+  return localMap[dateStr] || null;
+}
+
+openHistory = async function() {
+  document.getElementById('histOverlay').classList.add('show');
+  var sel = document.getElementById('hist-dates');
+  sel.innerHTML = '<option value="">Loading...</option>';
+  try {
+    var dates = await fetchHistoryDatesWithCloud_();
+    if (dates && dates.length) {
+      sel.innerHTML = '<option value="">-- Select date --</option>' +
+        dates.map(function(d) { return '<option value="' + d + '">' + formatHistDate(d) + '</option>'; }).join('');
+    } else {
+      sel.innerHTML = '<option value="">No history yet</option>';
+    }
+  } catch (e) {
+    sel.innerHTML = '<option value="">Error loading dates</option>';
+  }
+};
+
+loadHistoryDate = async function() {
+  var sel = document.getElementById('hist-dates');
+  var date = sel.value;
+  if (!date) return;
+  var cont = document.getElementById('hist-content');
+  cont.innerHTML = '<p class="hist-empty">Loading...</p>';
+  try {
+    var rec = await fetchHistoryRecordWithCloud_(date);
+    if (!rec) { cont.innerHTML = '<p class="hist-empty">No data for this date</p>'; return; }
+    _histRecord = rec;
+    document.getElementById('hist-tabs').style.display = 'flex';
+    _histTab = 'workers';
+    updateHistTabs();
+    renderHistoryView();
+  } catch (e) {
+    cont.innerHTML = '<p class="hist-empty">Error: ' + e.message + '</p>';
+  }
+};
+
+// Patch fetch inside analytics/backlog helpers so /api/history routes through Cloud API first
+(function installCloudHistoryFetchShim_() {
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var cfg = getCloudHistoryConfig_();
+    if (cfg.apiUrl && (!init || !init.method || init.method.toUpperCase() === 'GET')) {
+      if (url === '/api/history') {
+        var sep = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
+        return origFetch(cfg.apiUrl + sep + 'action=listHistory&pin=' + encodeURIComponent(cfg.pin));
+      }
+      var m = url.match(/^\/api\/history\/([^/?#]+)/);
+      if (m) {
+        var sep2 = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
+        return origFetch(cfg.apiUrl + sep2 + 'action=getHistory&date=' + encodeURIComponent(decodeURIComponent(m[1])) + '&pin=' + encodeURIComponent(cfg.pin));
+      }
+    }
+    return origFetch(input, init);
+  };
+})();
+</script>
+</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {
