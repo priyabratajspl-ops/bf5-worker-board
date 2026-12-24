@@ -1336,6 +1336,32 @@ body.hide-rk-card .rpt-nums {
 .p3-btn.ocr { background: #0d9488; }
 .p3-btn.appsheet { background: #ea580c; color: #131921; }
 
+
+/* ===== MOD 2: PIN-PROTECTED MORNING JOB LOCK ===== */
+.job-lock-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #d97706;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.job-lock-btn.is-locked {
+  background: #7f1d1d;
+  color: #fecaca;
+  border-color: #ef4444;
+}
+body.jobs-locked .tadd-btn,
+body.jobs-locked .trem-btn,
+body.jobs-locked .task-popup .tp-btn.add,
+body.jobs-locked .task-popup .tp-btn.rem {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1535,6 +1561,7 @@ body.hide-rk-card .rpt-nums {
   <div class="inline-search">
     <input type="text" id="task-search" placeholder="🔍 Search area, worker, or task description..." oninput="filterTaskCards()">
     <button class="bf" onclick="pullPendingToTomorrow()" style="background:#fff7ed;border:1px solid #ea580c;color:#9a3412;font-weight:700">↳ Pull Pending/Missed Tasks</button>
+    <button type="button" id="jobLockBtn" class="job-lock-btn" onclick="toggleMorningJobLock()" title="Lock jobs after morning allotment; requires Admin PIN to modify">🔓 Jobs: Unlocked</button>
   </div>
   <div class="task-stats" id="ts"></div>
   <div class="task-grid" id="tg"></div>
@@ -5029,6 +5056,7 @@ async function initApp(){
         if(sess.complianceState) complianceState=sess.complianceState;
         if(sess.complianceReasons) complianceReasons=sess.complianceReasons;
         if(sess.complianceRemarks) complianceRemarks=sess.complianceRemarks;
+        if(typeof sess.jobsLocked === 'boolean'){ jobsLockedState_=sess.jobsLocked; try{ localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_?'1':'0'); }catch(e){} syncJobLockUI_(); }
         // Restore RSP overrides (daily assignments)
         if(sess.rspOverrides) rspOverrides=sess.rspOverrides;
         // Restore Contract Supervisor overrides (daily assignments)
@@ -7406,7 +7434,101 @@ async function uploadFinalPdfToDrive() {
   var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '</body></html>';
+    '<script>
+
+// ===== MOD 2: PIN-PROTECTED MORNING JOB LOCK =====
+var JOB_LOCK_PIN_ = '2623';
+var jobsLockedState_ = false;
+
+function getJobLockStorageKey_() {
+  var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0,10);
+  return 'bf5_jobs_locked_' + d;
+}
+function loadJobLockState_() {
+  try { jobsLockedState_ = localStorage.getItem(getJobLockStorageKey_()) === '1'; } catch (e) { jobsLockedState_ = false; }
+  syncJobLockUI_();
+}
+function syncJobLockUI_() {
+  document.body.classList.toggle('jobs-locked', !!jobsLockedState_);
+  var btn = document.getElementById('jobLockBtn');
+  if (btn) {
+    btn.classList.toggle('is-locked', !!jobsLockedState_);
+    btn.textContent = jobsLockedState_ ? '🔒 Jobs Locked (PIN Required)' : '🔓 Jobs: Unlocked';
+  }
+}
+function toggleMorningJobLock() {
+  if (!jobsLockedState_) {
+    if (!confirm('Lock morning jobs? After locking, nobody can add or delete tasks without the Admin PIN.')) return;
+    jobsLockedState_ = true;
+  } else {
+    var pin = prompt('Enter Admin PIN to unlock jobs:');
+    if (pin === null) return;
+    if (String(pin).trim() !== JOB_LOCK_PIN_) {
+      alert('Incorrect PIN. Jobs remain locked.');
+      return;
+    }
+    jobsLockedState_ = false;
+  }
+  try { localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_ ? '1' : '0'); } catch (e) {}
+  syncJobLockUI_();
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  if (typeof showToast === 'function') showToast(jobsLockedState_ ? '🔒 Jobs locked' : '🔓 Jobs unlocked');
+}
+function requireJobUnlockPin_() {
+  if (!jobsLockedState_) return true;
+  var pin = prompt('Jobs are locked. Enter Admin PIN to modify tasks:');
+  if (pin === null) return false;
+  if (String(pin).trim() !== JOB_LOCK_PIN_) {
+    alert('Incorrect PIN. Task modification blocked.');
+    return false;
+  }
+  return true;
+}
+
+(function hookJobLockGuards_() {
+  var _prevAddTask = addTask;
+  addTask = function(areaId) {
+    if (!requireJobUnlockPin_()) return;
+    return _prevAddTask(areaId);
+  };
+  var _prevSubmitAddTask = submitAddTask;
+  submitAddTask = function() {
+    if (!requireJobUnlockPin_()) return;
+    return _prevSubmitAddTask();
+  };
+  var _prevRemoveTask = removeTask;
+  removeTask = function(areaId) {
+    if (!requireJobUnlockPin_()) return;
+    return _prevRemoveTask(areaId);
+  };
+  var _prevSubmitRemoveTask = submitRemoveTask;
+  submitRemoveTask = function() {
+    if (!requireJobUnlockPin_()) return;
+    return _prevSubmitRemoveTask();
+  };
+
+  var _prevSaveSess_jl = saveSession;
+  saveSession = async function() {
+    var origFetch = window.fetch;
+    window.fetch = function(url, opts) {
+      if (url === '/api/session/save' && opts && opts.body) {
+        try {
+          var parsed = JSON.parse(opts.body);
+          parsed.jobsLocked = !!jobsLockedState_;
+          opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
+        } catch (e) {}
+      }
+      return origFetch.apply(this, arguments);
+    };
+    try { return await _prevSaveSess_jl(); } finally { window.fetch = origFetch; }
+  };
+
+  document.addEventListener('DOMContentLoaded', loadJobLockState_);
+  setTimeout(loadJobLockState_, 400);
+})();
+
+</script>
+</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {
