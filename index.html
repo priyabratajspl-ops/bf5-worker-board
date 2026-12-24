@@ -1336,47 +1336,6 @@ body.hide-rk-card .rpt-nums {
 .p3-btn.ocr { background: #0d9488; }
 .p3-btn.appsheet { background: #ea580c; color: #131921; }
 
-
-/* ===== V8: TIME SHORTAGE, MORNING JOB LOCK & COMPLIANCE REMARKS ===== */
-.job-lock-btn {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid #d97706;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.job-lock-btn.is-locked {
-  background: #7f1d1d;
-  color: #fecaca;
-  border-color: #ef4444;
-}
-body.jobs-locked .tadd-btn,
-body.jobs-locked .trem-btn,
-body.jobs-locked .task-popup .tp-btn.add,
-body.jobs-locked .task-popup .tp-btn.rem {
-  opacity: 0.45;
-  pointer-events: none;
-  cursor: not-allowed;
-}
-.comp-remark-input {
-  width: 195px;
-  max-width: 100%;
-  padding: 5px 8px;
-  border-radius: 5px;
-  border: 1px solid #cbd5e1;
-  background: var(--amz-card);
-  color: var(--amz-text);
-  font-size: 11px;
-  outline: none;
-}
-.comp-remark-input:focus {
-  border-color: var(--amz-orange);
-  box-shadow: 0 0 0 2px rgba(255,153,0,.18);
-}
-
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1576,7 +1535,6 @@ body.jobs-locked .task-popup .tp-btn.rem {
   <div class="inline-search">
     <input type="text" id="task-search" placeholder="🔍 Search area, worker, or task description..." oninput="filterTaskCards()">
     <button class="bf" onclick="pullPendingToTomorrow()" style="background:#fff7ed;border:1px solid #ea580c;color:#9a3412;font-weight:700">↳ Pull Pending/Missed Tasks</button>
-    <button type="button" id="jobLockBtn" class="job-lock-btn" onclick="toggleMorningJobLock()" title="Lock jobs after morning allotment so no tasks can be added or deleted">🔓 Jobs: Unlocked</button>
   </div>
   <div class="task-stats" id="ts"></div>
   <div class="task-grid" id="tg"></div>
@@ -1865,24 +1823,6 @@ body.jobs-locked .task-popup .tp-btn.rem {
 </div>
 
 <script>
-// Static-host guard: skip /api/* calls on github.io unless a local backend is present
-(function guardStaticApiFetches_() {
-  if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
-  var host = String(window.location.hostname || '').toLowerCase();
-  var isStaticGh = host.endsWith('github.io');
-  if (!isStaticGh) return;
-  var origFetch = window.fetch.bind(window);
-  window.fetch = function(input, init) {
-    var url = typeof input === 'string' ? input : (input && input.url) || '';
-    if (url === '/api/session' || url === '/api/session/save' || url === '/api/history' || url.indexOf('/api/history/') === 0) {
-      return Promise.resolve(new Response(JSON.stringify({ ok: false, staticHost: true, dates: [] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      }));
-    }
-    return origFetch(input, init);
-  };
-})();
 // DATA — loaded from JSON files
 let areasData=[];
 let poolNames=[];
@@ -5745,7 +5685,6 @@ renderContractBoard = function() {
 // ===== CARRYOVER & ROOT-CAUSE TAGGING STATE & HOOKS =====
 var REASON_CODES_ = [
   "Manpower Shortage",
-  "Time Shortage",
   "Spare Unavailable",
   "Permit/Shutdown Delay",
   "Carried to Next Shift",
@@ -7375,59 +7314,10 @@ async function uploadFinalPdfToDrive() {
   }
   var mode = localStorage.getItem('bf5_pdf_folder_mode') || 'dated';
   var dateStr = getPlanDateStr();
-  var htmlContent =
-    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
+  var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '<script>
-(function() {
-  var jobsLockedState_ = false;
-  var complianceRemarks = {};
-
-  function getJobLockStorageKey_() {
-    var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0,10);
-    return 'bf5_jobs_locked_' + d;
-  }
-  function loadJobLockState_() {
-    try { jobsLockedState_ = localStorage.getItem(getJobLockStorageKey_()) === '1'; } catch (e) { jobsLockedState_ = false; }
-    syncJobLockUI_();
-  }
-  function syncJobLockUI_() {
-    document.body.classList.toggle('jobs-locked', !!jobsLockedState_);
-    var btn = document.getElementById('jobLockBtn');
-    if (btn) {
-      btn.classList.toggle('is-locked', !!jobsLockedState_);
-      btn.textContent = jobsLockedState_ ? '🔒 Jobs Locked (Morning)' : '🔓 Jobs: Unlocked';
-    }
-  }
-  function toggleMorningJobLock() {
-    if (!jobsLockedState_) {
-      if (!confirm('Lock morning job allotment? After locking, tasks cannot be added or deleted until unlocked.')) return;
-      jobsLockedState_ = true;
-    } else {
-      var pin = prompt('Enter Admin PIN (2623) to unlock morning jobs:');
-      if (pin === null) return;
-      if (String(pin).trim() !== '2623') { alert('Incorrect PIN. Jobs remain locked.'); return; }
-      jobsLockedState_ = false;
-    }
-    try { localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_ ? '1' : '0'); } catch (e) {}
-    syncJobLockUI_();
-    if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
-    if (typeof showToast === 'function') showToast(jobsLockedState_ ? '🔒 Morning jobs locked' : '🔓 Morning jobs unlocked');
-  }
-  function setComplianceRemark(key, val) {
-    var cleaned = String(val || '').trim();
-    if (cleaned) complianceRemarks[key] = cleaned;
-    else delete complianceRemarks[key];
-    if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
-  }
-  window.toggleMorningJobLock = toggleMorningJobLock;
-  window.setComplianceRemark = setComplianceRemark;
-  document.addEventListener('DOMContentLoaded', loadJobLockState_);
-  setTimeout(loadJobLockState_, 500);
-})();
-</script>
-</body></html>';
+    '</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {
