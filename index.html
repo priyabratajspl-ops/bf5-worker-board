@@ -7379,48 +7379,58 @@ async function uploadFinalPdfToDrive() {
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
     '<script>
-var jobsLockedState_ = false;
-var complianceRemarks = {};
-function getJobLockStorageKey_() {
-  var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0,10);
-  return 'bf5_jobs_locked_' + d;
-}
-function loadJobLockState_() {
-  try { jobsLockedState_ = localStorage.getItem(getJobLockStorageKey_()) === '1'; } catch (e) { jobsLockedState_ = false; }
-  syncJobLockUI_();
-}
-function syncJobLockUI_() {
-  document.body.classList.toggle('jobs-locked', !!jobsLockedState_);
-  var btn = document.getElementById('jobLockBtn');
-  if (btn) {
-    btn.classList.toggle('is-locked', !!jobsLockedState_);
-    btn.textContent = jobsLockedState_ ? '🔒 Jobs Locked (Morning)' : '🔓 Jobs: Unlocked';
+(function() {
+  var jobsLockedState_ = false;
+  var complianceRemarks = {};
+
+  function getJobLockStorageKey_() {
+    var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0,10);
+    return 'bf5_jobs_locked_' + d;
   }
-}
-function toggleMorningJobLock() {
-  if (!jobsLockedState_) {
-    if (!confirm('Lock morning job allotment? After locking, tasks cannot be added or deleted until unlocked.')) return;
-    jobsLockedState_ = true;
-  } else {
-    var pin = prompt('Enter Admin PIN (2623) to unlock morning jobs:');
-    if (pin === null) return;
-    if (String(pin).trim() !== '2623') { alert('Incorrect PIN. Jobs remain locked.'); return; }
-    jobsLockedState_ = false;
+  function loadJobLockState_() {
+    try { jobsLockedState_ = localStorage.getItem(getJobLockStorageKey_()) === '1'; } catch (e) { jobsLockedState_ = false; }
+    syncJobLockUI_();
   }
-  try { localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_ ? '1' : '0'); } catch (e) {}
-  syncJobLockUI_();
-  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
-  if (typeof showToast === 'function') showToast(jobsLockedState_ ? '🔒 Morning jobs locked' : '🔓 Morning jobs unlocked');
-}
-function setComplianceRemark(key, val) {
-  var cleaned = String(val || '').trim();
-  if (cleaned) complianceRemarks[key] = cleaned;
-  else delete complianceRemarks[key];
-  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
-}
-window.toggleMorningJobLock = toggleMorningJobLock;
-window.setComplianceRemark = setComplianceRemark;
-document.addEventListener('DOMContentLoaded', loadJobLockState_);
+  function syncJobLockUI_() {
+    document.body.classList.toggle('jobs-locked', !!jobsLockedState_);
+    var btn = document.getElementById('jobLockBtn');
+    if (btn) {
+      btn.classList.toggle('is-locked', !!jobsLockedState_);
+      btn.textContent = jobsLockedState_ ? '🔒 Jobs Locked (Morning)' : '🔓 Jobs: Unlocked';
+    }
+  }
+  function toggleMorningJobLock() {
+    if (!jobsLockedState_) {
+      if (!confirm('Lock morning job allotment? After locking, tasks cannot be added or deleted until unlocked.')) return;
+      jobsLockedState_ = true;
+    } else {
+      var pin = prompt('Enter Admin PIN (2623) to unlock morning jobs:');
+      if (pin === null) return;
+      if (String(pin).trim() !== '2623') { alert('Incorrect PIN. Jobs remain locked.'); return; }
+      jobsLockedState_ = false;
+    }
+    try { localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_ ? '1' : '0'); } catch (e) {}
+    syncJobLockUI_();
+    if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+    if (typeof showToast === 'function') showToast(jobsLockedState_ ? '🔒 Morning jobs locked' : '🔓 Morning jobs unlocked');
+  }
+  function setComplianceRemark(key, val) {
+    var cleaned = String(val || '').trim();
+    if (cleaned) complianceRemarks[key] = cleaned;
+    else delete complianceRemarks[key];
+    if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  }
+  if (typeof window.triggerLogbookOcr !== 'function') {
+    window.triggerLogbookOcr = function() {
+      var inp = document.getElementById('logbook-ocr-input');
+      if (inp) { inp.removeAttribute('capture'); inp.value = ''; inp.click(); }
+    };
+  }
+  window.toggleMorningJobLock = toggleMorningJobLock;
+  window.setComplianceRemark = setComplianceRemark;
+  document.addEventListener('DOMContentLoaded', loadJobLockState_);
+  setTimeout(loadJobLockState_, 500);
+})();
 </script>
 </body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
