@@ -7420,12 +7420,6 @@ async function uploadFinalPdfToDrive() {
     else delete complianceRemarks[key];
     if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
   }
-  if (typeof window.triggerLogbookOcr !== 'function') {
-    window.triggerLogbookOcr = function() {
-      var inp = document.getElementById('logbook-ocr-input');
-      if (inp) { inp.removeAttribute('capture'); inp.value = ''; inp.click(); }
-    };
-  }
   window.toggleMorningJobLock = toggleMorningJobLock;
   window.setComplianceRemark = setComplianceRemark;
   document.addEventListener('DOMContentLoaded', loadJobLockState_);
