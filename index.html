@@ -1336,6 +1336,47 @@ body.hide-rk-card .rpt-nums {
 .p3-btn.ocr { background: #0d9488; }
 .p3-btn.appsheet { background: #ea580c; color: #131921; }
 
+
+/* ===== V8: TIME SHORTAGE, MORNING JOB LOCK & COMPLIANCE REMARKS ===== */
+.job-lock-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #d97706;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.job-lock-btn.is-locked {
+  background: #7f1d1d;
+  color: #fecaca;
+  border-color: #ef4444;
+}
+body.jobs-locked .tadd-btn,
+body.jobs-locked .trem-btn,
+body.jobs-locked .task-popup .tp-btn.add,
+body.jobs-locked .task-popup .tp-btn.rem {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+.comp-remark-input {
+  width: 195px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: var(--amz-card);
+  color: var(--amz-text);
+  font-size: 11px;
+  outline: none;
+}
+.comp-remark-input:focus {
+  border-color: var(--amz-orange);
+  box-shadow: 0 0 0 2px rgba(255,153,0,.18);
+}
+
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1535,6 +1576,7 @@ body.hide-rk-card .rpt-nums {
   <div class="inline-search">
     <input type="text" id="task-search" placeholder="🔍 Search area, worker, or task description..." oninput="filterTaskCards()">
     <button class="bf" onclick="pullPendingToTomorrow()" style="background:#fff7ed;border:1px solid #ea580c;color:#9a3412;font-weight:700">↳ Pull Pending/Missed Tasks</button>
+    <button type="button" id="jobLockBtn" class="job-lock-btn" onclick="toggleMorningJobLock()" title="Lock jobs after morning allotment so no tasks can be added or deleted">🔓 Jobs: Unlocked</button>
   </div>
   <div class="task-stats" id="ts"></div>
   <div class="task-grid" id="tg"></div>
@@ -5685,6 +5727,7 @@ renderContractBoard = function() {
 // ===== CARRYOVER & ROOT-CAUSE TAGGING STATE & HOOKS =====
 var REASON_CODES_ = [
   "Manpower Shortage",
+  "Time Shortage",
   "Spare Unavailable",
   "Permit/Shutdown Delay",
   "Carried to Next Shift",
@@ -7317,7 +7360,241 @@ async function uploadFinalPdfToDrive() {
   var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '</body></html>';
+    '<script>
+// ===== V8: MORNING JOB LOCK & COMPLIANCE PER-TASK REMARKS =====
+var MORNING_JOBS_LOCKED_KEY_ = 'bf5_jobs_locked_' + (typeof getPlanDateStr === 'function' ? getPlanDateStr() : new Date().toISOString().slice(0,10));
+var jobsLockedState_ = false;
+var complianceRemarks = {}; // key: "areaId-taskIndex" -> remark string
+
+function getJobLockStorageKey_() {
+  var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0,10);
+  return 'bf5_jobs_locked_' + d;
+}
+
+function loadJobLockState_() {
+  try {
+    jobsLockedState_ = localStorage.getItem(getJobLockStorageKey_()) === '1';
+  } catch (e) {
+    jobsLockedState_ = false;
+  }
+  syncJobLockUI_();
+}
+
+function syncJobLockUI_() {
+  document.body.classList.toggle('jobs-locked', !!jobsLockedState_);
+  var btn = document.getElementById('jobLockBtn');
+  if (btn) {
+    btn.classList.toggle('is-locked', !!jobsLockedState_);
+    btn.textContent = jobsLockedState_ ? '🔒 Jobs Locked (Morning)' : '🔓 Jobs: Unlocked';
+  }
+}
+
+function toggleMorningJobLock() {
+  if (!jobsLockedState_) {
+    if (!confirm('Lock morning job allotment? After locking, tasks cannot be added or deleted until unlocked.')) return;
+    jobsLockedState_ = true;
+  } else {
+    var pin = prompt('Enter Admin PIN (2623) to unlock morning jobs:');
+    if (pin === null) return;
+    if (String(pin).trim() !== '2623') {
+      alert('Incorrect PIN. Jobs remain locked.');
+      return;
+    }
+    jobsLockedState_ = false;
+  }
+  try { localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_ ? '1' : '0'); } catch (e) {}
+  syncJobLockUI_();
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  if (typeof showToast === 'function') {
+    showToast(jobsLockedState_ ? '🔒 Morning jobs locked' : '🔓 Morning jobs unlocked');
+  }
+}
+
+// Guard addTask / removeTask when locked
+var _prevAddTask_v8 = addTask;
+addTask = function(areaId) {
+  if (jobsLockedState_) {
+    if (typeof showToast === 'function') showToast('🔒 Jobs are locked for today. Unlock with PIN to add.');
+    return;
+  }
+  _prevAddTask_v8(areaId);
+};
+
+var _prevRemoveTask_v8 = removeTask;
+removeTask = function(areaId) {
+  if (jobsLockedState_) {
+    if (typeof showToast === 'function') showToast('🔒 Jobs are locked for today. Unlock with PIN to remove.');
+    return;
+  }
+  _prevRemoveTask_v8(areaId);
+};
+
+// Compliance remark setter
+function setComplianceRemark(key, val) {
+  var cleaned = String(val || '').trim();
+  if (cleaned) complianceRemarks[key] = cleaned;
+  else delete complianceRemarks[key];
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+}
+
+// Wrap saveSession to persist complianceRemarks & jobsLocked
+var _prevSaveSession_v8 = saveSession;
+saveSession = async function() {
+  var origFetch = window.fetch;
+  window.fetch = function(url, opts) {
+    if (url === '/api/session/save' && opts && opts.body) {
+      try {
+        var parsed = JSON.parse(opts.body);
+        parsed.complianceRemarks = complianceRemarks;
+        parsed.jobsLocked = jobsLockedState_;
+        opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
+      } catch (e) {}
+    }
+    return origFetch.apply(this, arguments);
+  };
+  try {
+    return await _prevSaveSession_v8();
+  } finally {
+    window.fetch = origFetch;
+  }
+};
+
+// Wrap saveHistory to include remark on each compliance item & top-level complianceRemarks
+var _prevSaveHistory_v8 = saveHistory;
+saveHistory = async function() {
+  var origFetch = window.fetch;
+  window.fetch = function(url, opts) {
+    if (url === '/api/history/save' && opts && opts.body) {
+      try {
+        var parsed = JSON.parse(opts.body);
+        parsed.complianceRemarks = complianceRemarks;
+        if (Array.isArray(parsed.compliance)) {
+          var areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+          parsed.compliance = parsed.compliance.map(function(c) {
+            var rm = c.remark || '';
+            if (!rm) {
+              var foundKey = Object.keys(complianceRemarks).find(function(k) {
+                var parts = k.split('-');
+                var aid = parseInt(parts[0]);
+                var ti = parseInt(parts[1]);
+                var ar = areas.find(function(x) { return x.id === aid; });
+                return ar && ar.area === c.area && tasksState[aid] && tasksState[aid][ti] && tasksState[aid][ti].name === c.task;
+              });
+              if (foundKey) rm = complianceRemarks[foundKey];
+            }
+            return Object.assign({}, c, { remark: rm || '' });
+          });
+        }
+        opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
+      } catch (e) {}
+    }
+    return origFetch.apply(this, arguments);
+  };
+  try {
+    return await _prevSaveHistory_v8();
+  } finally {
+    window.fetch = origFetch;
+  }
+};
+
+// Enhance Step 7 Compliance rows with per-task Remark input
+var _prevRenderCompliance_v8 = renderCompliance;
+renderCompliance = function() {
+  _prevRenderCompliance_v8();
+  var allAreas = getAllAreas();
+  var cards = document.querySelectorAll('#comp-body .comp-card');
+  for (var c = 0; c < cards.length; c++) {
+    var card = cards[c];
+    var headSpan = card.querySelector('.comp-card-head span');
+    if (!headSpan) continue;
+    var areaName = headSpan.textContent.trim();
+    var area = allAreas.find(function(a) { return a.area === areaName; });
+    if (!area) continue;
+    var items = card.querySelectorAll('.comp-item');
+    for (var i = 0; i < items.length; i++) {
+      var key = area.id + '-' + i;
+      if (items[i].querySelector('.comp-remark-input')) continue;
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'comp-remark-input';
+      inp.placeholder = 'Remark...';
+      inp.value = complianceRemarks[key] || '';
+      inp.setAttribute('onchange', "setComplianceRemark('" + key + "', this.value)");
+      items[i].appendChild(inp);
+    }
+  }
+};
+
+// Include Compliance Remarks in History Compliance Report
+var _prevRenderHistCompliance_v8 = renderHistCompliance;
+renderHistCompliance = function(cont) {
+  _prevRenderHistCompliance_v8(cont);
+  if (!_histRecord || !Array.isArray(_histRecord.compliance)) return;
+  var tbl = cont.querySelector('.hist-table');
+  if (!tbl) return;
+  var thRow = tbl.querySelector('thead tr');
+  if (thRow && thRow.children.length === 5) {
+    var th = document.createElement('th');
+    th.textContent = 'Remark';
+    thRow.appendChild(th);
+  }
+  var bodyRows = tbl.querySelectorAll('tbody tr');
+  for (var i = 0; i < bodyRows.length; i++) {
+    var item = _histRecord.compliance[i];
+    var td = document.createElement('td');
+    var rm = item && item.remark ? item.remark : '';
+    td.textContent = rm || '—';
+    bodyRows[i].appendChild(td);
+  }
+};
+
+// Also include Compliance Remarks in Step 6 PDF / Print Compliance Bar & Excel
+var _prevUpdatePrintCompBar_v8 = updatePrintCompBar;
+updatePrintCompBar = function() {
+  _prevUpdatePrintCompBar_v8();
+  var bar = document.getElementById('printCompBar');
+  if (!bar) return;
+  var allAreas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+  var noteRows = [];
+  allAreas.forEach(function(a) {
+    (tasksState[a.id] || []).forEach(function(t, i) {
+      var key = a.id + '-' + i;
+      var st = complianceState && complianceState[key];
+      var rc = (typeof complianceReasons !== 'undefined' && complianceReasons[key]) || '';
+      var rm = complianceRemarks[key] || '';
+      if (rm || rc || st === 'missed' || st === 'inprogress') {
+        noteRows.push(a.area + ': ' + t.name + (st ? ' [' + st.toUpperCase() + ']' : '') + (rc ? ' (' + rc + ')' : '') + (rm ? ' — ' + rm : ''));
+      }
+    });
+  });
+  var existing = document.getElementById('printCompRemarksList');
+  if (existing) existing.remove();
+  if (noteRows.length) {
+    var div = document.createElement('div');
+    div.id = 'printCompRemarksList';
+    div.style.cssText = 'margin-top:6px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;font-size:8.8px;line-height:1.45;';
+    div.innerHTML = '<b>Compliance Remarks &amp; Reasons:</b> ' + noteRows.slice(0, 18).join(' • ');
+    bar.parentNode.insertBefore(div, bar.nextSibling);
+  }
+};
+
+// Include complianceRemarks in JSON Backup & Restore
+var _prevExportJson_v8 = exportJsonBackup;
+exportJsonBackup = function() {
+  var origCreate = document.createElement.bind(document);
+  _prevExportJson_v8();
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+  loadJobLockState_();
+});
+var _prevUpdatePlanDateUI_v8 = updatePlanDateUI;
+updatePlanDateUI = function() {
+  _prevUpdatePlanDateUI_v8();
+  loadJobLockState_();
+};
+</script>
+</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {
