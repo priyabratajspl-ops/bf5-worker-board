@@ -6440,7 +6440,7 @@ function renderBacklogModalList() {
     return '<div class="bl-row ' + (isEsc ? 'is-esc' : '') + '">' +
              '<div class="bl-row-top"><span>' + it.area + '</span><span>' + it.date + (isEsc ? ' • 🚨 ' + it.streak + 'd ESC' : ' • ' + it.streak + 'd') + '</span></div>' +
              '<div class="bl-row-task">' + it.task + '</div>' +
-             '<button type="button" class="bl-carry-btn" onclick="carryForwardBacklogTask_('' + esc(it.area) + '','' + esc(it.task) + '')">+ Add to Today's Tasks</button>' +
+             '<button type="button" class="bl-carry-btn" onclick="carryForwardBacklogTask_(\'' + esc(it.area) + '\',\'' + esc(it.task) + '\')">+ Add to Today\'s Tasks</button>' +
            '</div>';
   }).join('');
 }
