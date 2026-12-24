@@ -6255,20 +6255,20 @@ exportBeautifulPDF = function() {
 var QR_PORTAL_BASE_ = 'https://script.google.com/macros/s/AKfycbx-As7F_5rz41aXrFgcEjsrt-z9sGsIBtC4ALrRQMhES0zDE8-DOH9zIbyPoZDIm7U5/exec';
 
 var QR_ASSET_RULES_ = [
-  { key: 'ISU',   label: 'QR: ISU',   zone: 'DRIVES_ISU',   re: /\bISU\b/i },
-  { key: 'DSU',   label: 'QR: DSU',   zone: 'DRIVES_DSU',   re: /\bDSU\b/i },
-  { key: 'ACS800',label: 'QR: ACS800',zone: 'DRIVES_ACS800',re: /\bACS\s*800\b/i },
-  { key: 'UPS',   label: 'QR: UPS',   zone: 'POWER_UPS',    re: /\bUPS\b/i },
-  { key: 'MCC',   label: 'QR: MCC',   zone: 'PANELS_MCC',   re: /\b(?:A?MCC|MCC)\b/i },
-  { key: 'PDB',   label: 'QR: PDB',   zone: 'PANELS_PDB',   re: /\bPDB\b/i },
-  { key: 'PLDB',  label: 'QR: PLDB',  zone: 'PANELS_PLDB',  re: /\bPLDB\b/i },
-  { key: 'MLDB',  label: 'QR: MLDB',  zone: 'PANELS_MLDB',  re: /\bMLDB\b/i },
-  { key: 'CRANE', label: 'QR: CRANE', zone: 'CRANE_GROUP',  re: /\b(?:CRANE|HOIST|TLRS)\b/i },
-  { key: 'STOVE', label: 'QR: STOVE', zone: 'STOVES',       re: /\b(?:STOVE|BLT|TUYERE)\b/i },
-  { key: 'PCI',   label: 'QR: PCI',   zone: 'PCI',          re: /\bPCI\b/i },
-  { key: 'ETP',   label: 'QR: ETP',   zone: 'ETP_THICKENER',re: /\b(?:ETP|ESP|ID\s*FAN)\b/i },
-  { key: 'SGP',   label: 'QR: SGP',   zone: 'SGP',          re: /\b(?:SGP|CONVEYOR|CABLE\s*GALLERY)\b/i },
-  { key: 'STOCK', label: 'QR: STOCK', zone: 'STOCK_HOUSE',  re: /\b(?:STOCKHOUSE|COKE|SINTER|LOAD\s*CELL)\b/i }
+  { key: 'ISU',   label: 'QR: MCC',   zone: 'BF#5 MCC',   re: /\bISU\b/i },
+  { key: 'DSU',   label: 'QR: MCC',   zone: 'BF#5 MCC',   re: /\bDSU\b/i },
+  { key: 'ACS800',label: 'QR: MCC',   zone: 'BF#5 MCC',   re: /\bACS\s*800\b/i },
+  { key: 'UPS',   label: 'QR: UPS',   zone: 'BF#5 UPS',   re: /\bUPS\b/i },
+  { key: 'MCC',   label: 'QR: MCC',   zone: 'BF#5 MCC',   re: /\b(?:A?MCC|MCC)\b/i },
+  { key: 'PDB',   label: 'QR: LTSS',  zone: 'BF#5 LTSS-5',re: /\bPDB\b/i },
+  { key: 'PLDB',  label: 'QR: LTSS',  zone: 'BF#5 LTSS-5',re: /\bPLDB\b/i },
+  { key: 'MLDB',  label: 'QR: MLDB',  zone: 'BF#5 MLDB',  re: /\bMLDB\b/i },
+  { key: 'CRANE', label: 'QR: CRANE', zone: 'BF#5 CRANE', re: /\b(?:CRANE|HOIST|TLRS)\b/i },
+  { key: 'STOVE', label: 'QR: STOVE', zone: 'BF#5 STOVES',re: /\b(?:STOVE|BLT|TUYERE)\b/i },
+  { key: 'PCI',   label: 'QR: PCI',   zone: 'BF#5 COAL PULVERISATION PLANT', re: /\bPCI\b/i },
+  { key: 'ETP',   label: 'QR: ETP',   zone: 'BF#5 ETP THICKENER', re: /\b(?:ETP|ESP|ID\s*FAN)\b/i },
+  { key: 'SGP',   label: 'QR: SGP',   zone: 'BF#5 NORTH SGP', re: /\b(?:SGP|CONVEYOR|CABLE\s*GALLERY)\b/i },
+  { key: 'STOCK', label: 'QR: STOCK', zone: 'BF#5 STOCK HOUSE', re: /\b(?:STOCKHOUSE|COKE|SINTER|LOAD\s*CELL)\b/i }
 ];
 
 function buildQrDeepLinkUrl_(zoneKey, assetTag) {
