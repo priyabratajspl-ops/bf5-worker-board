@@ -4673,51 +4673,83 @@ function renderHistCompliance(cont){
 // ===== REFRESH TASKS FROM JOB MASTER =====
 async function refreshTasksFromMaster(){
   try{
-    // Fetch fresh tasks.json with cache-busting
-    const tRes=await fetch('data/tasks.json?_='+ Date.now());
-    if(!tRes.ok) throw new Error('Failed to fetch tasks.json');
-    tasksRaw=await tRes.json();
+    let freshTasksRaw = null;
+    if(window.location.protocol.startsWith('http')){
+      try{
+        const tRes=await fetch('data/tasks.json?_='+ Date.now());
+        if(tRes.ok){
+          const ct = tRes.headers.get('content-type') || '';
+          const txt = await tRes.text();
+          if(ct.indexOf('json') !== -1 || txt.trim().startsWith('[') || txt.trim().startsWith('{')){
+            freshTasksRaw = JSON.parse(txt);
+          }
+        }
+      }catch(e){}
+    }
+    if(!Array.isArray(freshTasksRaw) || !freshTasksRaw.length){
+      const cUrl = (typeof CLOUD_CONFIG_ !== 'undefined' && CLOUD_CONFIG_.apiUrl) || localStorage.getItem('bf5_cloud_url') || '';
+      const cPin = (typeof CLOUD_CONFIG_ !== 'undefined' && CLOUD_CONFIG_.pin) || localStorage.getItem('bf5_cloud_pin') || '2026';
+      if(cUrl){
+        try{
+          const sep = cUrl.indexOf('?') === -1 ? '?' : '&';
+          const cRes = await fetch(cUrl + sep + 'action=getAll&pin=' + encodeURIComponent(cPin));
+          if(cRes.ok){
+            const cj = await cRes.json();
+            if(cj && cj.ok && Array.isArray(cj.tasks) && cj.tasks.length){
+              freshTasksRaw = cj.tasks;
+            }
+          }
+        }catch(e){}
+      }
+    }
+    if(!Array.isArray(freshTasksRaw) || !freshTasksRaw.length){
+      try{
+        const lsTasks = JSON.parse(localStorage.getItem('bf5_tasks') || '[]');
+        if(Array.isArray(lsTasks) && lsTasks.length) freshTasksRaw = lsTasks;
+      }catch(e){}
+    }
+    if((!Array.isArray(freshTasksRaw) || !freshTasksRaw.length) && typeof EMBEDDED_MASTER_DATA_ !== 'undefined' && Array.isArray(EMBEDDED_MASTER_DATA_.tasksRaw)){
+      freshTasksRaw = JSON.parse(JSON.stringify(EMBEDDED_MASTER_DATA_.tasksRaw));
+    }
+    if(!Array.isArray(freshTasksRaw) || !freshTasksRaw.length){
+      throw new Error('No tasks master available (data/tasks.json missing on GitHub Pages)');
+    }
+    tasksRaw = freshTasksRaw;
+    try{ localStorage.setItem('bf5_tasks', JSON.stringify(tasksRaw)); }catch(e){}
 
     const todayTasks=getTodaysTasks(tasksRaw);
-    const currentTasksState={...tasksState}; // Backup current state
-
-    // Count tasks before refresh
+    const currentTasksState={...tasksState};
     const oldScheduledCount=Object.values(currentTasksState).flat().filter(t=>!t.adhoc).length;
 
-    // Rebuild scheduled tasks from Job Master
     const freshScheduled={};
     areasData.forEach(a=>{
       const scheduledForArea=todayTasks.filter(t=>t.areaId===a.areaId);
       freshScheduled[a.id]=[];
       scheduledForArea.forEach(t=>{
-        t.jobs.split(',').forEach(j=>{
+        String(t.jobs || '').split(',').forEach(j=>{
           const jobName=j.trim();
           if(jobName) freshScheduled[a.id].push({name:jobName,adhoc:false});
         });
       });
     });
 
-    // Extract adhoc tasks from current state (preserve user-added tasks)
     const adhocTasks={};
     Object.keys(currentTasksState).forEach(areaId=>{
       adhocTasks[areaId]=(currentTasksState[areaId]||[]).filter(t=>t.adhoc);
     });
 
-    // Merge fresh scheduled + preserved adhoc
     tasksState={};
     areasData.forEach(a=>{
       tasksState[a.id]=[
-        ...(freshScheduled[a.id]||[]),  // Fresh scheduled from Job Master
-        ...(adhocTasks[a.id]||[])       // User-added adhoc tasks
+        ...(freshScheduled[a.id]||[]),
+        ...(adhocTasks[a.id]||[])
       ];
     });
 
     applyMechanicalRiggingSplit_();
 
-    // Count tasks after refresh
     const newScheduledCount=Object.values(freshScheduled).flat().length;
 
-    // Re-render current view (7-step numbering)
     if(curStep===2) renderBoard();
     else if(curStep===3) renderDailyRSPBoard();
     else if(curStep===4) renderContractBoard();
@@ -4725,7 +4757,6 @@ async function refreshTasksFromMaster(){
     else if(curStep===6) renderSum();
     else if(curStep===7) renderCompliance();
 
-    // User feedback with task count comparison
     if(newScheduledCount>oldScheduledCount){
       showToast(`✅ Tasks refreshed! Added ${newScheduledCount-oldScheduledCount} new task(s)`);
     }else if(newScheduledCount<oldScheduledCount){
@@ -4734,9 +4765,7 @@ async function refreshTasksFromMaster(){
       showToast('✅ Tasks refreshed from Job Master!');
     }
 
-    // Save updated state to session
     scheduleSessionSave();
-
   }catch(e){
     showToast('❌ Failed to refresh tasks: '+e.message);
     console.error('Refresh tasks error:',e);
@@ -7288,135 +7317,7 @@ async function uploadFinalPdfToDrive() {
   var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '<script>
-// ===== CLOUD HISTORY ADAPTER (Apps Script first, /api/history & local fallback) =====
-function getCloudHistoryConfig_() {
-  var apiUrl = (typeof CLOUD_CONFIG_ !== 'undefined' && CLOUD_CONFIG_.apiUrl) || localStorage.getItem('bf5_cloud_url') || '';
-  var pin = (typeof CLOUD_CONFIG_ !== 'undefined' && CLOUD_CONFIG_.pin) || localStorage.getItem('bf5_cloud_pin') || '2026';
-  return { apiUrl: String(apiUrl || '').trim(), pin: String(pin || '').trim() };
-}
-
-function readLocalHistoryMap_() {
-  try {
-    return JSON.parse(localStorage.getItem('bf5_local_history') || '{}') || {};
-  } catch (e) {
-    return {};
-  }
-}
-
-async function fetchHistoryDatesWithCloud_() {
-  var cfg = getCloudHistoryConfig_();
-  var dates = [];
-  if (cfg.apiUrl) {
-    try {
-      var sep = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
-      var r = await fetch(cfg.apiUrl + sep + 'action=listHistory&pin=' + encodeURIComponent(cfg.pin));
-      if (r && r.ok) {
-        var j = await r.json();
-        if (j && j.ok && Array.isArray(j.dates)) dates = j.dates;
-      }
-    } catch (e) {}
-  }
-  if (!dates.length && window.location.protocol.startsWith('http')) {
-    try {
-      var r2 = await fetch('/api/history');
-      if (r2 && r2.ok && (r2.headers.get('content-type') || '').indexOf('json') !== -1) {
-        var j2 = await r2.json();
-        if (j2 && Array.isArray(j2.dates)) dates = j2.dates;
-      }
-    } catch (e) {}
-  }
-  var localMap = readLocalHistoryMap_();
-  Object.keys(localMap).forEach(function(d) {
-    if (dates.indexOf(d) === -1) dates.push(d);
-  });
-  dates.sort().reverse();
-  return dates;
-}
-
-async function fetchHistoryRecordWithCloud_(dateStr) {
-  if (!dateStr) return null;
-  var cfg = getCloudHistoryConfig_();
-  if (cfg.apiUrl) {
-    try {
-      var sep = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
-      var r = await fetch(cfg.apiUrl + sep + 'action=getHistory&date=' + encodeURIComponent(dateStr) + '&pin=' + encodeURIComponent(cfg.pin));
-      if (r && r.ok) {
-        var j = await r.json();
-        if (j && j.ok && j.record) return j.record;
-      }
-    } catch (e) {}
-  }
-  if (window.location.protocol.startsWith('http')) {
-    try {
-      var r2 = await fetch('/api/history/' + encodeURIComponent(dateStr));
-      if (r2 && r2.ok && (r2.headers.get('content-type') || '').indexOf('json') !== -1) {
-        return await r2.json();
-      }
-    } catch (e) {}
-  }
-  var localMap = readLocalHistoryMap_();
-  return localMap[dateStr] || null;
-}
-
-openHistory = async function() {
-  document.getElementById('histOverlay').classList.add('show');
-  var sel = document.getElementById('hist-dates');
-  sel.innerHTML = '<option value="">Loading...</option>';
-  try {
-    var dates = await fetchHistoryDatesWithCloud_();
-    if (dates && dates.length) {
-      sel.innerHTML = '<option value="">-- Select date --</option>' +
-        dates.map(function(d) { return '<option value="' + d + '">' + formatHistDate(d) + '</option>'; }).join('');
-    } else {
-      sel.innerHTML = '<option value="">No history yet</option>';
-    }
-  } catch (e) {
-    sel.innerHTML = '<option value="">Error loading dates</option>';
-  }
-};
-
-loadHistoryDate = async function() {
-  var sel = document.getElementById('hist-dates');
-  var date = sel.value;
-  if (!date) return;
-  var cont = document.getElementById('hist-content');
-  cont.innerHTML = '<p class="hist-empty">Loading...</p>';
-  try {
-    var rec = await fetchHistoryRecordWithCloud_(date);
-    if (!rec) { cont.innerHTML = '<p class="hist-empty">No data for this date</p>'; return; }
-    _histRecord = rec;
-    document.getElementById('hist-tabs').style.display = 'flex';
-    _histTab = 'workers';
-    updateHistTabs();
-    renderHistoryView();
-  } catch (e) {
-    cont.innerHTML = '<p class="hist-empty">Error: ' + e.message + '</p>';
-  }
-};
-
-// Patch fetch inside analytics/backlog helpers so /api/history routes through Cloud API first
-(function installCloudHistoryFetchShim_() {
-  var origFetch = window.fetch.bind(window);
-  window.fetch = function(input, init) {
-    var url = typeof input === 'string' ? input : (input && input.url) || '';
-    var cfg = getCloudHistoryConfig_();
-    if (cfg.apiUrl && (!init || !init.method || init.method.toUpperCase() === 'GET')) {
-      if (url === '/api/history') {
-        var sep = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
-        return origFetch(cfg.apiUrl + sep + 'action=listHistory&pin=' + encodeURIComponent(cfg.pin));
-      }
-      var m = url.match(/^\/api\/history\/([^/?#]+)/);
-      if (m) {
-        var sep2 = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
-        return origFetch(cfg.apiUrl + sep2 + 'action=getHistory&date=' + encodeURIComponent(decodeURIComponent(m[1])) + '&pin=' + encodeURIComponent(cfg.pin));
-      }
-    }
-    return origFetch(input, init);
-  };
-})();
-</script>
-</body></html>';
+    '</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {
@@ -7446,7 +7347,17 @@ loadHistoryDate = async function() {
 
 function triggerLogbookOcr() {
   var inp = document.getElementById('logbook-ocr-input');
-  if (inp) { inp.value = ''; inp.click(); }
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'logbook-ocr-input';
+    inp.accept = 'image/*';
+    inp.onchange = handleLogbookOcrFile;
+    document.body.appendChild(inp);
+  }
+  inp.removeAttribute('capture');
+  inp.value = '';
+  inp.click();
 }
 
 async function handleLogbookOcrFile(ev) {
