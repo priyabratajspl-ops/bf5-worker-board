@@ -4718,9 +4718,43 @@ async function initApp(){
       console.warn('Server fetch failed:',e.message,'- using fallback data');
     }
   }
+  // Cloud / GitHub Pages fallback when data/*.json is not on the server
   if(!loaded){
-    document.body.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;"><div style="text-align:center;padding:2rem;border:2px solid #dc3545;border-radius:12px;max-width:500px;"><h2 style="color:#dc3545;margin-bottom:1rem;">Cannot Connect to Server</h2><p style="color:#333;">Please run the BF5 Worker Alignment application (.exe) and access it via <b>http://localhost:8080</b></p><p style="color:#666;font-size:0.9rem;margin-top:1rem;">The HTML file cannot work standalone. The server is required to load worker, group, and task data.</p></div></div>';
-    return;
+    const cUrl = localStorage.getItem('bf5_cloud_url') || '';
+    const cPin = localStorage.getItem('bf5_cloud_pin') || '';
+    if(cUrl && cPin){
+      try{
+        const cRes = await fetch(cUrl + '?action=getAll&pin=' + encodeURIComponent(cPin));
+        if(cRes.ok){
+          const cj = await cRes.json();
+          if(cj && cj.ok){
+            groupsRaw = Array.isArray(cj.groups) ? cj.groups : [];
+            workersRaw = Array.isArray(cj.workers) ? cj.workers : [];
+            tasksRaw = Array.isArray(cj.tasks) ? cj.tasks : [];
+            loaded = true;
+            console.log('Data loaded from Google Apps Script Cloud API');
+          }
+        }
+      }catch(e){
+        console.warn('Cloud API fetch failed:', e.message);
+      }
+    }
+  }
+  if(!loaded){
+    try{
+      groupsRaw = JSON.parse(localStorage.getItem('bf5_groups') || '[]');
+      workersRaw = JSON.parse(localStorage.getItem('bf5_workers') || '[]');
+      tasksRaw = JSON.parse(localStorage.getItem('bf5_tasks') || '[]');
+    }catch(e){
+      groupsRaw = []; workersRaw = []; tasksRaw = [];
+    }
+    loaded = true;
+    console.log('Running in standalone / GitHub Pages mode (use Restore or Cloud Sync to load roster)');
+    setTimeout(()=>{
+      if(typeof showToast === 'function' && (!workersRaw || !workersRaw.length)){
+        showToast('Cloud/Standalone mode ready — click 📥 Restore to load your JSON backup');
+      }
+    }, 600);
   }
 
   syncWorkersWithMaster_();
