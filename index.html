@@ -5028,6 +5028,7 @@ async function initApp(){
         // Restore compliance
         if(sess.complianceState) complianceState=sess.complianceState;
         if(sess.complianceReasons) complianceReasons=sess.complianceReasons;
+        if(sess.complianceRemarks) complianceRemarks=sess.complianceRemarks;
         // Restore RSP overrides (daily assignments)
         if(sess.rspOverrides) rspOverrides=sess.rspOverrides;
         // Restore Contract Supervisor overrides (daily assignments)
@@ -5685,6 +5686,7 @@ renderContractBoard = function() {
 // ===== CARRYOVER & ROOT-CAUSE TAGGING STATE & HOOKS =====
 var REASON_CODES_ = [
   "Manpower Shortage",
+  "Time Shortage",
   "Spare Unavailable",
   "Permit/Shutdown Delay",
   "Carried to Next Shift",
@@ -5768,10 +5770,97 @@ saveHistory = async function() {
   }
 };
 
+// ===== STEP 7 COMPLIANCE: REMARK BUTTON & PERSISTENCE =====
+var complianceRemarks = {}; // key: "areaId-taskIndex" -> remark string
+
+function editComplianceRemark(key) {
+  var current = complianceRemarks[key] || '';
+  var next = prompt('Enter remark for this compliance task:', current);
+  if (next === null) return;
+  var cleaned = String(next).trim();
+  if (cleaned) complianceRemarks[key] = cleaned;
+  else delete complianceRemarks[key];
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  if (typeof renderCompliance === 'function' && curStep === 7) renderCompliance();
+  if (typeof showToast === 'function') showToast(cleaned ? '💬 Remark saved' : '🗑 Remark cleared');
+}
+
+(function hookComplianceRemarks_() {
+  var _prevSaveSess = saveSession;
+  saveSession = async function() {
+    var origFetch = window.fetch;
+    window.fetch = function(url, opts) {
+      if (url === '/api/session/save' && opts && opts.body) {
+        try {
+          var parsed = JSON.parse(opts.body);
+          parsed.complianceRemarks = complianceRemarks;
+          opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
+        } catch (e) {}
+      }
+      return origFetch.apply(this, arguments);
+    };
+    try { return await _prevSaveSess(); } finally { window.fetch = origFetch; }
+  };
+
+  var _prevSaveHist = saveHistory;
+  saveHistory = async function() {
+    var origFetch = window.fetch;
+    window.fetch = function(url, opts) {
+      if (url === '/api/history/save' && opts && opts.body) {
+        try {
+          var parsed = JSON.parse(opts.body);
+          if (Array.isArray(parsed.compliance)) {
+            var areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+            parsed.compliance = parsed.compliance.map(function(c) {
+              var rem = c.remark || '';
+              if (!rem) {
+                var foundKey = Object.keys(complianceRemarks).find(function(k) {
+                  var parts = k.split('-');
+                  var aid = parseInt(parts[0]);
+                  var ti = parseInt(parts[1]);
+                  var ar = areas.find(function(x) { return x.id === aid; });
+                  return ar && ar.area === c.area && tasksState[aid] && tasksState[aid][ti] && tasksState[aid][ti].name === c.task;
+                });
+                if (foundKey) rem = complianceRemarks[foundKey];
+              }
+              return Object.assign({}, c, { remark: rem || null });
+            });
+          }
+          opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
+        } catch (e) {}
+      }
+      return origFetch.apply(this, arguments);
+    };
+    try { return await _prevSaveHist(); } finally { window.fetch = origFetch; }
+  };
+})();
+
 // Enhance Step 7 Compliance rows with quick reason code dropdown when Missed or In Progress
 var _prevRenderCompliance_rc = renderCompliance;
 renderCompliance = function() {
   _prevRenderCompliance_rc();
+  var allAreas_rm = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+  var cards_rm = document.querySelectorAll('#comp-body .comp-card');
+  for (var c = 0; c < cards_rm.length; c++) {
+    var areaName_rm = (cards_rm[c].querySelector('.comp-card-head span')?.textContent || '').trim();
+    var area_rm = allAreas_rm.find(function(a) { return a.area === areaName_rm; });
+    if (!area_rm) continue;
+    var items_rm = cards_rm[c].querySelectorAll('.comp-item');
+    for (var i = 0; i < items_rm.length; i++) {
+      var key_rm = area_rm.id + '-' + i;
+      var toggle_rm = items_rm[i].querySelector('.comp-toggle');
+      if (!toggle_rm || items_rm[i].querySelector('.comp-remark-btn')) continue;
+      var btn_rm = document.createElement('button');
+      btn_rm.type = 'button';
+      btn_rm.className = 'comp-remark-btn';
+      btn_rm.style.cssText = 'padding:5px 9px;border-radius:4px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      var remVal = complianceRemarks[key_rm] || '';
+      btn_rm.textContent = remVal ? '💬 Remark: ' + remVal : '💬 Remark';
+      btn_rm.title = remVal ? remVal : 'Add remark for this task';
+      btn_rm.setAttribute('onclick', "editComplianceRemark('" + key_rm + "')");
+      items_rm[i].appendChild(btn_rm);
+    }
+  }
   var allAreas = getAllAreas();
   var cards = document.querySelectorAll('#comp-body .comp-card');
   for (var c = 0; c < cards.length; c++) {

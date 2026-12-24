@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bf5-board-pwa-v1';
+const CACHE_NAME = 'bf5-board-pwa-v1-r1';
 const ASSETS = [
   './',
   './index.html',
