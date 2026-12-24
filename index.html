@@ -7360,7 +7360,96 @@ async function uploadFinalPdfToDrive() {
   var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '</body></html>';
+    '<script>
+var jobsLockedState_ = false;
+var complianceRemarks = {};
+
+function getJobLockStorageKey_() {
+  var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0,10);
+  return 'bf5_jobs_locked_' + d;
+}
+function loadJobLockState_() {
+  try { jobsLockedState_ = localStorage.getItem(getJobLockStorageKey_()) === '1'; } catch (e) { jobsLockedState_ = false; }
+  syncJobLockUI_();
+}
+function syncJobLockUI_() {
+  document.body.classList.toggle('jobs-locked', !!jobsLockedState_);
+  var btn = document.getElementById('jobLockBtn');
+  if (btn) {
+    btn.classList.toggle('is-locked', !!jobsLockedState_);
+    btn.textContent = jobsLockedState_ ? '🔒 Jobs Locked (Morning)' : '🔓 Jobs: Unlocked';
+  }
+}
+function toggleMorningJobLock() {
+  if (!jobsLockedState_) {
+    if (!confirm('Lock morning job allotment? After locking, tasks cannot be added or deleted until unlocked.')) return;
+    jobsLockedState_ = true;
+  } else {
+    var pin = prompt('Enter Admin PIN (2623) to unlock morning jobs:');
+    if (pin === null) return;
+    if (String(pin).trim() !== '2623') { alert('Incorrect PIN. Jobs remain locked.'); return; }
+    jobsLockedState_ = false;
+  }
+  try { localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_ ? '1' : '0'); } catch (e) {}
+  syncJobLockUI_();
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  if (typeof showToast === 'function') showToast(jobsLockedState_ ? '🔒 Morning jobs locked' : '🔓 Morning jobs unlocked');
+}
+if (typeof addTask === 'function') {
+  var _prevAddTask_v8f = addTask;
+  addTask = function(areaId) {
+    if (jobsLockedState_) { if (typeof showToast === 'function') showToast('🔒 Jobs are locked for today.'); return; }
+    _prevAddTask_v8f(areaId);
+  };
+}
+if (typeof removeTask === 'function') {
+  var _prevRemoveTask_v8f = removeTask;
+  removeTask = function(areaId) {
+    if (jobsLockedState_) { if (typeof showToast === 'function') showToast('🔒 Jobs are locked for today.'); return; }
+    _prevRemoveTask_v8f(areaId);
+  };
+}
+function setComplianceRemark(key, val) {
+  var cleaned = String(val || '').trim();
+  if (cleaned) complianceRemarks[key] = cleaned;
+  else delete complianceRemarks[key];
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+}
+if (typeof renderCompliance === 'function') {
+  var _prevRenderCompliance_v8f = renderCompliance;
+  renderCompliance = function() {
+    _prevRenderCompliance_v8f();
+    var allAreas = getAllAreas();
+    var cards = document.querySelectorAll('#comp-body .comp-card');
+    for (var c = 0; c < cards.length; c++) {
+      var card = cards[c];
+      var headSpan = card.querySelector('.comp-card-head span');
+      if (!headSpan) continue;
+      var area = allAreas.find(function(a) { return a.area === headSpan.textContent.trim(); });
+      if (!area) continue;
+      var items = card.querySelectorAll('.comp-item');
+      for (var i = 0; i < items.length; i++) {
+        var key = area.id + '-' + i;
+        if (items[i].querySelector('.comp-remark-input')) continue;
+        var inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'comp-remark-input';
+        inp.placeholder = 'Remark...';
+        inp.value = complianceRemarks[key] || '';
+        inp.setAttribute('onchange', "setComplianceRemark('" + key + "', this.value)");
+        items[i].appendChild(inp);
+      }
+    }
+  };
+}
+window.toggleMorningJobLock = toggleMorningJobLock;
+window.setComplianceRemark = setComplianceRemark;
+window.triggerLogbookOcr = triggerLogbookOcr;
+window.handleLogbookOcrFile = handleLogbookOcrFile;
+window.setComplianceReason = setComplianceReason;
+document.addEventListener('DOMContentLoaded', loadJobLockState_);
+</script>
+</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {
