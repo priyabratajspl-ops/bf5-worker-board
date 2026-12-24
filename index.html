@@ -6771,6 +6771,294 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+<script>
+
+// ===== PHASE 2: DYNAMIC ALIAS EDITOR & 4 SVG ANALYTICS CHARTS =====
+var DEFAULT_WM_ALIASES_ = {
+  "SUSHIL SHETTY": "SUSHIL SETHI",
+  "KC PANDA": "KHIROD CHANDRA PANDA",
+  "ROBIN KHALKO": "ROBIN XALXO",
+  "PUNEET MAHATO": "PUNIT MOHATO",
+  "NEERAJ KUMAR": "NIRAJ KUMAR"
+};
+
+(function loadSavedAliases_() {
+  try {
+    var saved = JSON.parse(localStorage.getItem('bf5_wm_aliases') || 'null');
+    if (saved && typeof saved === 'object') {
+      WM_NAME_ALIASES_ = Object.assign({}, DEFAULT_WM_ALIASES_, saved);
+    } else {
+      WM_NAME_ALIASES_ = Object.assign({}, DEFAULT_WM_ALIASES_);
+    }
+  } catch (e) {
+    WM_NAME_ALIASES_ = Object.assign({}, DEFAULT_WM_ALIASES_);
+  }
+})();
+
+function saveAliasesToStorage_() {
+  try {
+    localStorage.setItem('bf5_wm_aliases', JSON.stringify(WM_NAME_ALIASES_));
+  } catch (e) {}
+}
+
+function openAliasEditor() {
+  renderAliasEditorList_();
+  var modal = document.getElementById('aliasModal');
+  if (modal) modal.classList.add('show');
+}
+
+function closeAliasEditor() {
+  var modal = document.getElementById('aliasModal');
+  if (modal) modal.classList.remove('show');
+}
+
+function renderAliasEditorList_() {
+  var box = document.getElementById('alias-list-container');
+  if (!box) return;
+  var keys = Object.keys(WM_NAME_ALIASES_ || {}).sort();
+  if (!keys.length) {
+    box.innerHTML = '<p style="font-size:12px;color:var(--amz-muted);text-align:center;padding:12px">No aliases configured.</p>';
+    return;
+  }
+  box.innerHTML = keys.map(function(k) {
+    return '<div class="alias-row">' +
+      '<span><b>' + k + '</b> <span class="alias-row-arrow">→</span> ' + WM_NAME_ALIASES_[k] + '</span>' +
+      '<button type="button" class="alias-del-btn" onclick="deleteAliasEntry(\'' + esc(k) + '\')">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addAliasEntry() {
+  var fromEl = document.getElementById('alias-from-input');
+  var toEl = document.getElementById('alias-to-input');
+  var f = String(fromEl ? fromEl.value : '').trim().toUpperCase();
+  var t = String(toEl ? toEl.value : '').trim().toUpperCase();
+  if (!f || !t) {
+    alert('Enter both variant spelling and canonical name.');
+    return;
+  }
+  WM_NAME_ALIASES_[f] = t;
+  saveAliasesToStorage_();
+  if (fromEl) fromEl.value = '';
+  if (toEl) toEl.value = '';
+  renderAliasEditorList_();
+  if (typeof showToast === 'function') showToast('Alias saved: ' + f + ' → ' + t);
+}
+
+function deleteAliasEntry(k) {
+  delete WM_NAME_ALIASES_[k];
+  saveAliasesToStorage_();
+  renderAliasEditorList_();
+}
+
+function resetAliasesToDefault() {
+  if (!confirm('Reset aliases to default BF-5 mappings?')) return;
+  WM_NAME_ALIASES_ = Object.assign({}, DEFAULT_WM_ALIASES_);
+  saveAliasesToStorage_();
+  renderAliasEditorList_();
+  if (typeof showToast === 'function') showToast('Aliases reset to defaults');
+}
+
+function applyAliasesNow() {
+  if (typeof syncWorkersWithMaster_ === 'function') syncWorkersWithMaster_();
+  if (typeof rebuildWorkforceFromMaster_ === 'function') rebuildWorkforceFromMaster_();
+  try { localStorage.setItem('bf5_workers', JSON.stringify(workersRaw || [])); } catch (e) {}
+  if (typeof renderS1 === 'function') renderS1();
+  if (typeof renderRSP === 'function') renderRSP();
+  if (typeof renderContract === 'function') renderContract();
+  if (curStep === 2 && typeof renderBoard === 'function') renderBoard();
+  else if (curStep === 3 && typeof renderDailyRSPBoard === 'function') renderDailyRSPBoard();
+  else if (curStep === 4 && typeof renderContractBoard === 'function') renderContractBoard();
+  closeAliasEditor();
+  if (typeof showToast === 'function') showToast('✅ Aliases applied across roster!');
+}
+
+// SVG Chart Helpers
+function buildTrendSvg_(points) {
+  var w = 360, h = 150, pad = 28;
+  if (!points.length) return '<p style="font-size:11px;color:var(--amz-muted);text-align:center;padding:24px 0">No saved daily records yet</p>';
+  var maxPct = 100;
+  var stepX = points.length > 1 ? (w - pad * 2) / (points.length - 1) : 0;
+  var coords = points.map(function(p, i) {
+    var x = points.length > 1 ? (pad + i * stepX) : w / 2;
+    var y = h - pad - ((p.pct / maxPct) * (h - pad * 2));
+    return { x: x, y: y, label: p.label, pct: p.pct };
+  });
+  var polyline = coords.map(function(c) { return c.x.toFixed(1) + ',' + c.y.toFixed(1); }).join(' ');
+  var dots = coords.map(function(c) {
+    return '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="3.5" fill="#16a34a" />' +
+           '<text x="' + c.x.toFixed(1) + '" y="' + (c.y - 7).toFixed(1) + '" text-anchor="middle" font-size="8.5" fill="currentColor">' + c.pct + '%</text>' +
+           '<text x="' + c.x.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="8" fill="#64748b">' + c.label + '</text>';
+  }).join('');
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '">' +
+    '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" stroke="#94a3b8" stroke-width="1" />' +
+    '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (h - pad) + '" stroke="#94a3b8" stroke-width="1" />' +
+    (points.length > 1 ? '<polyline fill="none" stroke="#16a3b8" stroke-width="2.2" points="' + polyline + '" />' : '') +
+    dots +
+  '</svg>';
+}
+
+function buildStatusDonutSvg_(complied, inprog, missed, pending) {
+  var total = complied + inprog + missed + pending;
+  if (!total) return '<p style="font-size:11px;color:var(--amz-muted);text-align:center;padding:24px 0">No compliance tasks yet</p>';
+  var r = 46, cx = 75, cy = 72, circ = 2 * Math.PI * r;
+  var slices = [
+    { val: complied, color: '#16a34a', label: 'Complied' },
+    { val: inprog, color: '#f59e0b', label: 'In Prog' },
+    { val: missed, color: '#dc2626', label: 'Missed' },
+    { val: pending, color: '#94a3b8', label: 'Pending' }
+  ];
+  var offset = 0;
+  var arcs = slices.map(function(s) {
+    if (!s.val) return '';
+    var len = (s.val / total) * circ;
+    var seg = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + s.color + '" stroke-width="18" ' +
+              'stroke-dasharray="' + len.toFixed(1) + ' ' + circ.toFixed(1) + '" stroke-dashoffset="-' + offset.toFixed(1) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')" />';
+    offset += len;
+    return seg;
+  }).join('');
+  var legend = slices.map(function(s, i) {
+    var ly = 36 + i * 24;
+    return '<rect x="155" y="' + (ly - 9) + '" width="10" height="10" rx="2" fill="' + s.color + '" />' +
+           '<text x="171" y="' + ly + '" font-size="10.5" fill="currentColor">' + s.label + ': ' + s.val + ' (' + Math.round((s.val / total) * 100) + '%)</text>';
+  }).join('');
+  var pct = Math.round((complied / total) * 100);
+  return '<svg viewBox="0 0 320 144">' + arcs +
+    '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">' + pct + '%</text>' +
+    legend + '</svg>';
+}
+
+function buildZoneBarSvg_(zoneEntries) {
+  if (!zoneEntries.length) return '<p style="font-size:11px;color:var(--amz-muted);text-align:center;padding:24px 0">No zone compliance data yet</p>';
+  var top = zoneEntries.slice(0, 6);
+  var rowH = 22, h = top.length * rowH + 16;
+  var bars = top.map(function(z, i) {
+    var y = 10 + i * rowH;
+    var barW = Math.max(2, (z.pct / 100) * 165);
+    var col = z.pct >= 80 ? '#16a34a' : z.pct >= 50 ? '#f59e0b' : '#dc2626';
+    var nm = z.area.length > 18 ? z.area.slice(0, 17) + '…' : z.area;
+    return '<text x="2" y="' + (y + 12) + '" font-size="9.5" fill="currentColor">' + nm + '</text>' +
+           '<rect x="130" y="' + (y + 2) + '" width="165" height="12" rx="3" fill="#e2e8f0" />' +
+           '<rect x="130" y="' + (y + 2) + '" width="' + barW.toFixed(1) + '" height="12" rx="3" fill="' + col + '" />' +
+           '<text x="302" y="' + (y + 12) + '" font-size="9.5" font-weight="700" fill="currentColor">' + z.pct + '%</text>';
+  }).join('');
+  return '<svg viewBox="0 0 340 ' + h + '">' + bars + '</svg>';
+}
+
+function buildAgencyManDaysSvg_(rkDays, ptDays) {
+  var maxV = Math.max(1, rkDays, ptDays);
+  var rkW = (rkDays / maxV) * 170;
+  var ptW = (ptDays / maxV) * 170;
+  return '<svg viewBox="0 0 340 96">' +
+    '<text x="2" y="30" font-size="10.5" font-weight="700" fill="currentColor">RK Enterprises</text>' +
+    '<rect x="112" y="18" width="170" height="16" rx="4" fill="#e2e8f0" />' +
+    '<rect x="112" y="18" width="' + rkW.toFixed(1) + '" height="16" rx="4" fill="#d97706" />' +
+    '<text x="289" y="30" font-size="10.5" font-weight="800" fill="currentColor">' + rkDays + 'd</text>' +
+    '<text x="2" y="68" font-size="10.5" font-weight="700" fill="currentColor">PTECH</text>' +
+    '<rect x="112" y="56" width="170" height="16" rx="4" fill="#e2e8f0" />' +
+    '<rect x="112" y="56" width="' + ptW.toFixed(1) + '" height="16" rx="4" fill="#2563eb" />' +
+    '<text x="289" y="68" font-size="10.5" font-weight="800" fill="currentColor">' + ptDays + 'd</text>' +
+  '</svg>';
+}
+
+// Enhance Analytics modal with 4 SVG charts + Top-10 Repeat Faults (uses live session if no history yet)
+var _prevLoadAnalytics_p2 = loadAnalytics;
+loadAnalytics = async function(days) {
+  await _prevLoadAnalytics_p2(days);
+  var cont = document.getElementById('an-content');
+  if (!cont) return;
+
+  var trendPts = [];
+  var complied = 0, inprog = 0, missed = 0, pending = 0;
+  var areaStats = {};
+  var faultCounts = {};
+  var rkDays = 0, ptDays = 0;
+
+  try {
+    var r = await fetch('/api/history');
+    if (r.ok && (r.headers.get('content-type') || '').indexOf('json') !== -1) {
+      var data = await r.json();
+      var dates = (data.dates || []).slice(0, days).reverse();
+      for (var d = 0; d < dates.length; d++) {
+        try {
+          var rr = await fetch('/api/history/' + dates[d]);
+          if (!rr.ok) continue;
+          var rec = await rr.json();
+          var dc = 0, dt = 0;
+          (rec.compliance || []).forEach(function(c) {
+            dt++;
+            var st = c.status || (c.complied === true ? 'complied' : c.complied === false ? 'missed' : 'pending');
+            if (!areaStats[c.area]) areaStats[c.area] = { total: 0, ok: 0 };
+            areaStats[c.area].total++;
+            if (st === 'complied') { complied++; dc++; areaStats[c.area].ok++; }
+            else if (st === 'inprogress') { inprog++; faultCounts[c.area + ' — ' + c.task] = (faultCounts[c.area + ' — ' + c.task] || 0) + 1; }
+            else if (st === 'missed') { missed++; faultCounts[c.area + ' — ' + c.task] = (faultCounts[c.area + ' — ' + c.task] || 0) + 1; }
+            else pending++;
+          });
+          trendPts.push({ label: dates[d].slice(5), pct: dt ? Math.round((dc / dt) * 100) : 0 });
+          (rec.workerGroups || rec.workerTasks || []).forEach(function(item) {
+            if (!item || !item.worker) return;
+            var b = (typeof contractorBucket_ === 'function') ? contractorBucket_(item.worker) : 'OTHER';
+            if (b === 'RK ENTERPRISE') rkDays++;
+            else if (b === 'PTECH') ptDays++;
+          });
+        } catch (e) {}
+      }
+    }
+  } catch (e) {}
+
+  // Fallback to current live session so charts render immediately even on GitHub Pages
+  if (!trendPts.length && typeof getAllAreas === 'function') {
+    var dcLive = 0, dtLive = 0;
+    getAllAreas().forEach(function(a) {
+      (tasksState[a.id] || []).forEach(function(t, i) {
+        dtLive++;
+        var st = complianceState && complianceState[a.id + '-' + i];
+        if (!areaStats[a.area]) areaStats[a.area] = { total: 0, ok: 0 };
+        areaStats[a.area].total++;
+        if (st === 'complied') { complied++; dcLive++; areaStats[a.area].ok++; }
+        else if (st === 'inprogress') { inprog++; faultCounts[a.area + ' — ' + t.name] = (faultCounts[a.area + ' — ' + t.name] || 0) + 1; }
+        else if (st === 'missed') { missed++; faultCounts[a.area + ' — ' + t.name] = (faultCounts[a.area + ' — ' + t.name] || 0) + 1; }
+        else pending++;
+      });
+    });
+    if (dtLive) trendPts.push({ label: (typeof getPlanDateStr === 'function' ? getPlanDateStr().slice(5) : 'Today'), pct: Math.round((dcLive / dtLive) * 100) });
+    (allW || []).forEach(function(w) {
+      if (!w || !w.name || (att && att[w.name] === false)) return;
+      var b = (typeof contractorBucket_ === 'function') ? contractorBucket_(w.name) : 'OTHER';
+      if (b === 'RK ENTERPRISE') rkDays++;
+      else if (b === 'PTECH') ptDays++;
+    });
+  }
+
+  var zoneEntries = Object.keys(areaStats).map(function(area) {
+    var s = areaStats[area];
+    return { area: area, pct: s.total ? Math.round((s.ok / s.total) * 100) : 0 };
+  }).sort(function(a, b) { return b.pct - a.pct; });
+
+  var repeatList = Object.keys(faultCounts).map(function(k) { return { name: k, count: faultCounts[k] }; })
+    .sort(function(a, b) { return b.count - a.count; }).slice(0, 10);
+
+  var repeatHtml = repeatList.length ? repeatList.map(function(it, idx) {
+    return '<tr><td style="text-align:center;font-weight:700">' + (idx + 1) + '</td><td>' + it.name + '</td><td style="text-align:center;font-weight:800;color:#b12704">' + it.count + '</td></tr>';
+  }).join('') : '<tr><td colspan="3" style="text-align:center;color:var(--amz-muted);padding:10px">No missed or in-progress repeat faults recorded yet.</td></tr>';
+
+  var sec = document.createElement('div');
+  sec.innerHTML =
+    '<div class="an-section-title">📈 Visual Dashboard (Phase 2)</div>' +
+    '<div class="an-chart-grid">' +
+      '<div class="an-chart-card"><div class="an-chart-title">Daily Execution Trend (%)</div>' + buildTrendSvg_(trendPts) + '</div>' +
+      '<div class="an-chart-card"><div class="an-chart-title">Status Donut</div>' + buildStatusDonutSvg_(complied, inprog, missed, pending) + '</div>' +
+      '<div class="an-chart-card"><div class="an-chart-title">Zone Compliance Bar</div>' + buildZoneBarSvg_(zoneEntries) + '</div>' +
+      '<div class="an-chart-card"><div class="an-chart-title">Agency Man-Days (RK vs. PTECH)</div>' + buildAgencyManDaysSvg_(rkDays, ptDays) + '</div>' +
+    '</div>' +
+    '<div class="an-section-title">🔁 Top-10 Repeat Faults</div>' +
+    '<table class="hist-table"><thead><tr><th style="width:36px">#</th><th>Area — Task</th><th style="width:70px;text-align:center">Count</th></tr></thead><tbody>' + repeatHtml + '</tbody></table>';
+
+  cont.prepend(sec);
+};
+
+</script>
 </body>
 </html>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
