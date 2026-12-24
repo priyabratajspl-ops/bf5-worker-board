@@ -6271,9 +6271,22 @@ var QR_ASSET_RULES_ = [
   { key: 'STOCK', label: 'QR: STOCK', zone: 'BF#5 STOCK HOUSE', re: /\b(?:STOCKHOUSE|COKE|SINTER|LOAD\s*CELL)\b/i }
 ];
 
+function getCustomQrFolderIds_() {
+  try {
+    return JSON.parse(localStorage.getItem('bf5_qr_zone_ids') || '{}') || {};
+  } catch (e) {
+    return {};
+  }
+}
+
 function buildQrDeepLinkUrl_(zoneKey, assetTag) {
-  var sep = QR_PORTAL_BASE_.indexOf('?') === -1 ? '?' : '&';
-  return QR_PORTAL_BASE_ + sep + 'zone=' + encodeURIComponent(zoneKey) + '&asset=' + encodeURIComponent(assetTag);
+  var idMap = getCustomQrFolderIds_();
+  var folderId = idMap[zoneKey] || idMap[String(zoneKey || '').toUpperCase()] || '';
+  if (folderId) {
+    var sep = QR_PORTAL_BASE_.indexOf('?') === -1 ? '?' : '&';
+    return QR_PORTAL_BASE_ + sep + 'zone=' + encodeURIComponent(folderId);
+  }
+  return QR_PORTAL_BASE_;
 }
 
 function matchQrDeepLinks_(taskText, areaName) {
