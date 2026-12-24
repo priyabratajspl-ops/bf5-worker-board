@@ -1290,6 +1290,52 @@ body.hide-rk-card .rpt-nums {
   cursor: pointer;
 }
 
+
+/* ===== PHASE 3: CLICKABLE PDF QR LINKS, VOICE, OCR, APPSHEET & DRIVE PDF ===== */
+@media print {
+  .deploy-tbl { overflow: visible !important; }
+  .deploy-tbl .td-qr .qr-deeplink {
+    display: inline !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 2px !important;
+    margin-left: 0 !important;
+    color: #1d4ed8 !important;
+    text-decoration: underline !important;
+    font-size: 8.5px !important;
+  }
+}
+.mic-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mic-btn.recording {
+  background: #dc2626;
+  color: #fff;
+  border-color: #991b1b;
+}
+.p3-btn {
+  padding: 10px 14px;
+  border-radius: 4px;
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff;
+}
+.p3-btn.pdf-drive { background: #7c3aed; }
+.p3-btn.ocr { background: #0d9488; }
+.p3-btn.appsheet { background: #ea580c; color: #131921; }
+
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1514,6 +1560,8 @@ body.hide-rk-card .rpt-nums {
     <button type="button" class="p1-btn md-sup" onclick="dispatchMacroDroidSupervisors()">🚀 Auto-Send Supervisors</button>
     <button type="button" class="p1-btn md-grp" onclick="dispatchMacroDroidGroupPdf()">📤 Group PDF</button>
     <button type="button" class="p1-btn bl" onclick="openBacklogModal()">🔁 Backlog (7d)</button>
+    <button type="button" class="p3-btn pdf-drive" onclick="uploadFinalPdfToDrive()">☁ Save PDF to Drive</button>
+    <button type="button" class="p3-btn appsheet" onclick="openAppSheetBridge()">🔗 AppSheet Sync</button>
   </div>
   <div id="sc2" style="font-size:10px"></div>
   <div id="printExceptionBanner">⚠️ EXCEPTIONS-ONLY REVIEW SHEET — Showing flagged groups, Missed / In-Progress tasks, and remarks</div>
@@ -1537,6 +1585,7 @@ body.hide-rk-card .rpt-nums {
   <div class="shdr" style="margin-bottom:6px">
     <h2 style="font-size:15px">End-of-Day Compliance</h2>
     <p style="font-size:10px;color:var(--amz-muted)">Review scheduled & adhoc tasks. Mark each as Complied or Not Complied.</p>
+    <div style="margin-top:6px"><button type="button" class="p3-btn ocr" onclick="triggerLogbookOcr()">📷 Scan Logbook Photo (Gemini OCR)</button><input type="file" id="logbook-ocr-input" accept="image/*" capture="environment" style="display:none" onchange="handleLogbookOcrFile(event)"></div>
   </div>
   <div class="comp-summary" id="comp-summary"></div>
   <div id="comp-body"></div>
@@ -1639,7 +1688,7 @@ body.hide-rk-card .rpt-nums {
     <div class="modal-body">
       <div class="modal-field">
         <label>Task Name</label>
-        <input type="text" id="at-name" placeholder="Enter task name...">
+        <div style="display:flex;gap:6px;align-items:center"><input type="text" id="at-name" placeholder="Enter task name..." style="flex:1"><button type="button" class="mic-btn" id="at-mic-btn" onclick="toggleVoiceDictation('at-name', this)" title="Voice dictation (Stop / Apply)">🎤 Mic</button></div>
       </div>
       <button class="modal-submit" onclick="submitAddTask()">+ Add Task</button>
     </div>
@@ -6701,6 +6750,35 @@ document.addEventListener('DOMContentLoaded', syncBackfillUI_);
   </div>
 </div>
 
+
+<!-- PHASE 3: APPSHEET BRIDGE & GEMINI OCR SETTINGS -->
+<div class="modal-overlay" id="appsheetModal" style="z-index:10001">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <h3>🔗 AppSheet Bridge &amp; Gemini OCR</h3>
+      <button class="modal-close" onclick="closeAppSheetBridge()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label>Gemini API Key (for Logbook Photo OCR)</label>
+        <input type="password" id="gemini-key-input" placeholder="AIza...">
+      </div>
+      <div class="modal-field">
+        <label>Drive PDF Folder Mode</label>
+        <select id="pdf-folder-mode">
+          <option value="dated">BF5_WorkerBoard_Data / YYYY-MM-DD</option>
+          <option value="final_pdfs">BF5_WorkerBoard_Data / Final_PDFs</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="modal-submit" style="flex:1;margin:0" onclick="savePhase3Settings()">Save Settings</button>
+        <button type="button" class="modal-submit" style="flex:1;margin:0;background:#166534;color:#fff" onclick="pushToAppSheetBridge()">Push Daily_Assignments</button>
+      </div>
+      <div id="p3-status-msg" style="margin-top:10px;font-size:11.5px;color:var(--amz-muted)"></div>
+    </div>
+  </div>
+</div>
+
 <!-- Footer Band -->
 <div id="footerBand" style="background:linear-gradient(135deg,#232f3e,#37475a);color:#fff;text-align:center;padding:16px 20px;font-size:11px;font-weight:600;letter-spacing:.5px;border-top:3px solid var(--amz-orange);box-shadow:0 -2px 10px rgba(0,0,0,.1)">
   Designed by <span style="color:var(--amz-orange);font-weight:700">Digitalization Department, RSP</span> <span style="color:#cbd5e1;font-weight:400">(</span>Modified by <span style="color:var(--amz-orange);font-weight:700">BF-5 Electrical</span><span style="color:#cbd5e1;font-weight:400">)</span>
@@ -7056,6 +7134,224 @@ loadAnalytics = async function(days) {
     '<table class="hist-table"><thead><tr><th style="width:36px">#</th><th>Area — Task</th><th style="width:70px;text-align:center">Count</th></tr></thead><tbody>' + repeatHtml + '</tbody></table>';
 
   cont.prepend(sec);
+};
+
+
+// ===== PHASE 3: CLOUD HISTORY, VOICE DICTATION, GEMINI OCR, APPSHEET & PDF UPLOAD =====
+var _p3Rec = null;
+var _p3ActiveTargetId = null;
+var _p3ActiveBtn = null;
+
+function toggleVoiceDictation(inputId, btn) {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    alert('Web Speech API is not available in this browser. Use Android Gboard microphone on the keyboard.');
+    return;
+  }
+  if (_p3Rec) {
+    try { _p3Rec.stop(); } catch (e) {}
+    _p3Rec = null;
+    if (_p3ActiveBtn) {
+      _p3ActiveBtn.classList.remove('recording');
+      _p3ActiveBtn.textContent = '🎤 Mic';
+    }
+    return;
+  }
+  var rec = new SR();
+  rec.lang = 'en-IN';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  _p3Rec = rec;
+  _p3ActiveTargetId = inputId;
+  _p3ActiveBtn = btn;
+  if (btn) {
+    btn.classList.add('recording');
+    btn.textContent = '⏹ Stop';
+  }
+  rec.onresult = function(ev) {
+    var transcript = (ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
+    var inp = document.getElementById(_p3ActiveTargetId);
+    if (inp && transcript) {
+      inp.value = inp.value ? (inp.value + ' ' + transcript.trim()) : transcript.trim();
+      inp.focus();
+    }
+  };
+  rec.onerror = function() {
+    if (typeof showToast === 'function') showToast('Voice dictation stopped/unavailable — use Gboard mic');
+  };
+  rec.onend = function() {
+    if (_p3ActiveBtn) {
+      _p3ActiveBtn.classList.remove('recording');
+      _p3ActiveBtn.textContent = '🎤 Mic';
+    }
+    _p3Rec = null;
+  };
+  rec.start();
+}
+
+function openAppSheetBridge() {
+  var k = document.getElementById('gemini-key-input');
+  var m = document.getElementById('pdf-folder-mode');
+  if (k) k.value = localStorage.getItem('bf5_gemini_key') || '';
+  if (m) m.value = localStorage.getItem('bf5_pdf_folder_mode') || 'dated';
+  document.getElementById('appsheetModal').classList.add('show');
+}
+function closeAppSheetBridge() {
+  document.getElementById('appsheetModal').classList.remove('show');
+}
+function savePhase3Settings() {
+  var k = (document.getElementById('gemini-key-input')?.value || '').trim();
+  var m = document.getElementById('pdf-folder-mode')?.value || 'dated';
+  localStorage.setItem('bf5_gemini_key', k);
+  localStorage.setItem('bf5_pdf_folder_mode', m);
+  var st = document.getElementById('p3-status-msg');
+  if (st) st.textContent = 'Saved Gemini key & PDF folder mode (' + m + ').';
+}
+
+async function pushToAppSheetBridge() {
+  var apiUrl = localStorage.getItem('bf5_cloud_url') || '';
+  var pin = localStorage.getItem('bf5_cloud_pin') || '2026';
+  var st = document.getElementById('p3-status-msg');
+  if (!apiUrl) {
+    if (st) st.textContent = 'Set Cloud API URL via ☁ Cloud first.';
+    return;
+  }
+  var payload = buildWorkerTasksRecord ? buildWorkerTasksRecord() : {};
+  try {
+    await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'saveHistory',
+        pin: pin,
+        date: getPlanDateStr(),
+        record: {
+          date: getPlanDateStr(),
+          workerGroups: payload.workerGroups || [],
+          areaTasks: payload.areaTasks || [],
+          execIncharge: execIncharge || {},
+          savedAt: new Date().toISOString()
+        }
+      })
+    });
+    if (st) st.textContent = 'Pushed Daily_Assignments / history snapshot to Drive for ' + getPlanDateStr() + '.';
+  } catch (e) {
+    if (st) st.textContent = 'Push failed: ' + e.message;
+  }
+}
+
+async function uploadFinalPdfToDrive() {
+  var apiUrl = localStorage.getItem('bf5_cloud_url') || '';
+  var pin = localStorage.getItem('bf5_cloud_pin') || '2026';
+  if (!apiUrl) {
+    alert('Configure your Google Apps Script Web App URL via ☁ Cloud first.');
+    return;
+  }
+  var mode = localStorage.getItem('bf5_pdf_folder_mode') || 'dated';
+  var dateStr = getPlanDateStr();
+  var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
+    (document.getElementById('sc2')?.innerHTML || '') +
+    (document.getElementById('printQrLinkBar')?.outerHTML || '') +
+    '</body></html>';
+  var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
+  try {
+    var r = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'uploadPdf',
+        pin: pin,
+        date: dateStr,
+        folderMode: mode,
+        filename: 'BF5_GShift_Report_' + dateStr + '.html',
+        mimeType: 'text/html',
+        base64Data: base64Html
+      })
+    });
+    var j = await r.json();
+    if (j && j.ok) {
+      if (typeof showToast === 'function') showToast('☁ Uploaded to Drive: ' + (j.fileName || dateStr));
+      alert('Uploaded to Google Drive (' + (j.folder || mode) + '): ' + (j.fileName || dateStr));
+    } else {
+      alert('Drive upload response: ' + (j && j.error ? j.error : 'Add uploadPdf handler in Code.gs'));
+    }
+  } catch (e) {
+    alert('Drive PDF upload failed: ' + e.message);
+  }
+}
+
+function triggerLogbookOcr() {
+  var inp = document.getElementById('logbook-ocr-input');
+  if (inp) { inp.value = ''; inp.click(); }
+}
+
+async function handleLogbookOcrFile(ev) {
+  var file = ev && ev.target && ev.target.files && ev.target.files[0];
+  if (!file) return;
+  var key = localStorage.getItem('bf5_gemini_key') || '';
+  if (!key) {
+    alert('Add your Gemini API Key in 🔗 AppSheet Sync first to run photo OCR.');
+    return;
+  }
+  if (typeof showToast === 'function') showToast('📷 Scanning logbook photo with Gemini...');
+  var reader = new FileReader();
+  reader.onload = async function() {
+    var b64 = String(reader.result || '').split(',')[1] || '';
+    try {
+      var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: 'Extract completed/in-progress/missed electrical maintenance tasks from this BF-5 shift logbook photo. Return a short JSON array of {"area":"...","task":"...","status":"complied|inprogress|missed"}.' },
+              { inline_data: { mime_type: file.type || 'image/jpeg', data: b64 } }
+            ]
+          }]
+        })
+      });
+      var data = await res.json();
+      var txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      alert('Gemini OCR extracted:\n\n' + txt.slice(0, 1200));
+    } catch (e) {
+      alert('OCR failed: ' + e.message);
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+// Cloud History fallback for saveHistory & openHistory on GitHub Pages
+var _prevSaveHistory_p3 = saveHistory;
+saveHistory = async function() {
+  await _prevSaveHistory_p3();
+  var apiUrl = localStorage.getItem('bf5_cloud_url') || '';
+  var pin = localStorage.getItem('bf5_cloud_pin') || '2026';
+  if (!apiUrl) return;
+  var today = getPlanDateStr();
+  var built = buildWorkerTasksRecord();
+  var comp = [];
+  getAllAreas().forEach(function(a) {
+    (tasksState[a.id] || []).forEach(function(t, i) {
+      comp.push({ area: a.area, task: t.name, adhoc: !!t.adhoc, status: complianceState[a.id + '-' + i] || null });
+    });
+  });
+  try {
+    await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'saveHistory',
+        pin: pin,
+        date: today,
+        record: { date: today, workerGroups: built.workerGroups, areaTasks: built.areaTasks, compliance: comp, savedAt: new Date().toISOString() }
+      })
+    });
+    try {
+      var localHist = JSON.parse(localStorage.getItem('bf5_local_history') || '{}');
+      localHist[today] = { date: today, workerGroups: built.workerGroups, areaTasks: built.areaTasks, compliance: comp, savedAt: new Date().toISOString() };
+      localStorage.setItem('bf5_local_history', JSON.stringify(localHist));
+    } catch (e) {}
+  } catch (e) {}
 };
 
 </script>
