@@ -1241,6 +1241,55 @@ body.hide-rk-card .rpt-nums {
   cursor: pointer;
 }
 
+
+/* ===== PHASE 2: SVG ANALYTICS CHARTS & /MAP ALIAS EDITOR ===== */
+.an-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.an-chart-card {
+  background: var(--amz-bg);
+  border: 1px solid var(--amz-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.an-chart-title {
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  color: var(--amz-text);
+}
+.an-chart-card svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.alias-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--amz-bg);
+  border: 1px solid var(--amz-border);
+  border-radius: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.alias-row-arrow { color: var(--amz-orange); font-weight: 800; }
+.alias-del-btn {
+  border: none;
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1264,6 +1313,7 @@ body.hide-rk-card .rpt-nums {
       <button class="topnav-btn back" onclick="confirmSaveDay()" title="Save today's record">💾 Save Day</button>
       <button class="topnav-btn back" onclick="openHistory()" title="View past records">📖 History</button>
       <button class="topnav-btn back" onclick="openAnalytics()" title="Weekly & Monthly Compliance Analytics">📊 Analytics</button>
+      <button class="topnav-btn back" onclick="openAliasEditor()" title="Manage Dynamic Name Aliases (/map)">🗂 Aliases</button>
       <button class="topnav-btn back" onclick="openCloudSettings()" title="Configure Google Apps Script Cloud Sync">☁ Cloud</button>
       <button class="topnav-btn back" onclick="triggerDriveBackupNow()" title="Run Google Drive Backup Now">☁ Backup</button>
       <button class="topnav-btn back" onclick="exportJsonBackup()" title="Download complete offline JSON backup">📦 Backup</button>
@@ -6620,6 +6670,32 @@ document.addEventListener('DOMContentLoaded', syncBackfillUI_);
         <button type="button" class="bf" id="bl-tab-esc" onclick="setBacklogTab('esc')">🚨 3d+ Escalated</button>
       </div>
       <div id="bl-list-container"><p class="hist-empty">Loading backlog...</p></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- PHASE 2: DYNAMIC ALIAS EDITOR (/map) -->
+<div class="modal-overlay" id="aliasModal">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head">
+      <h3>🗂 Dynamic Name Aliases (/map)</h3>
+      <button class="modal-close" onclick="closeAliasEditor()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:11.5px;color:var(--amz-muted);margin-bottom:10px">
+        Map variant spellings to the canonical name in Workforce Master. Saved locally and synced via <b>☁ Backup</b>.
+      </p>
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
+        <input type="text" id="alias-from-input" placeholder="Variant (e.g. KC PANDA)" style="flex:1;min-width:130px;padding:8px 10px;border:1px solid var(--amz-border);border-radius:4px;text-transform:uppercase">
+        <input type="text" id="alias-to-input" placeholder="Canonical (e.g. KHIROD CHANDRA PANDA)" style="flex:1;min-width:150px;padding:8px 10px;border:1px solid var(--amz-border);border-radius:4px;text-transform:uppercase">
+        <button type="button" class="modal-submit" style="width:auto;margin:0;padding:8px 14px" onclick="addAliasEntry()">+ Add</button>
+      </div>
+      <div id="alias-list-container" style="max-height:260px;overflow-y:auto"></div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="modal-submit" style="margin:0;background:#166534;color:#fff" onclick="applyAliasesNow()">Apply &amp; Refresh Roster</button>
+        <button type="button" class="modal-submit" style="margin:0;background:#475569;color:#fff" onclick="resetAliasesToDefault()">Reset Defaults</button>
+      </div>
     </div>
   </div>
 </div>
