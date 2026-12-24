@@ -7373,10 +7373,10 @@ async function uploadFinalPdfToDrive() {
     alert('Configure your Google Apps Script Web App URL via ☁ Cloud first.');
     return;
   }
-}
   var mode = localStorage.getItem('bf5_pdf_folder_mode') || 'dated';
   var dateStr = getPlanDateStr();
-  var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
+  var htmlContent =
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
     '<script>
