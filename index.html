@@ -1865,6 +1865,24 @@ body.jobs-locked .task-popup .tp-btn.rem {
 </div>
 
 <script>
+// Static-host guard: skip /api/* calls on github.io unless a local backend is present
+(function guardStaticApiFetches_() {
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+  var host = String(window.location.hostname || '').toLowerCase();
+  var isStaticGh = host.endsWith('github.io');
+  if (!isStaticGh) return;
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url === '/api/session' || url === '/api/session/save' || url === '/api/history' || url.indexOf('/api/history/') === 0) {
+      return Promise.resolve(new Response(JSON.stringify({ ok: false, staticHost: true, dates: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      }));
+    }
+    return origFetch(input, init);
+  };
+})();
 // DATA — loaded from JSON files
 let areasData=[];
 let poolNames=[];
