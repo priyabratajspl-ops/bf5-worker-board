@@ -4499,6 +4499,7 @@ async function openHistory(){
   sel.innerHTML='<option value="">Loading...</option>';
   try{
     const r=await fetch('/api/history');
+    if(!r.ok){sel.innerHTML='<option value="">No history yet (GitHub Pages)</option>';return;}
     const data=await r.json();
     if(data.dates&&data.dates.length){
       sel.innerHTML='<option value="">-- Select date --</option>'+data.dates.map(d=>`<option value="${d}">${formatHistDate(d)}</option>`).join('');
@@ -5304,7 +5305,7 @@ async function loadAnalytics(days) {
   cont.innerHTML = '<p class="hist-empty">Calculating ' + (days === 7 ? 'weekly' : 'monthly') + ' analytics...</p>';
   try {
     const r = await fetch('/api/history');
-    const data = await r.json();
+    const data = r.ok ? await r.json() : { dates: [] };
     const dates = (data.dates || []).slice(0, days);
     if (!dates.length) {
       cont.innerHTML = '<p class="hist-empty">No saved history records yet. Click <b>Save Day</b> at the end of a shift to start building weekly &amp; monthly analytics.</p>';
@@ -5782,7 +5783,7 @@ loadAnalytics = async function(days) {
   if (!cont) return;
   try {
     var r = await fetch('/api/history');
-    var data = await r.json();
+    var data = (r && r.ok) ? await r.json() : { dates: [] };
     var dates = (data.dates || []).slice(0, days);
     var reasonCounts = {};
     var totalBlocked = 0;
@@ -5849,7 +5850,7 @@ loadAnalytics = async function(days) {
 
   try {
     var r = await fetch('/api/history');
-    var data = await r.json();
+    var data = (r && r.ok) ? await r.json() : { dates: [] };
     var dates = (data.dates || []).slice(0, days);
 
     var allKnownNames = {};
@@ -6468,7 +6469,7 @@ async function scan7DayBacklog_() {
   // 2. Saved history records (up to 7 days)
   try {
     var r = await fetch('/api/history');
-    if (r.ok) {
+    if (r && r.ok) {
       var data = await r.json();
       var dates = (data.dates || []).slice(0, 7);
       for (var d = 0; d < dates.length; d++) {
@@ -6676,7 +6677,7 @@ document.addEventListener('DOMContentLoaded', syncBackfillUI_);
 
 
 <!-- PHASE 2: DYNAMIC ALIAS EDITOR (/map) -->
-<div class="modal-overlay" id="aliasModal">
+<div class="modal-overlay" id="aliasModal" style="z-index:10000">
   <div class="modal" style="max-width:460px">
     <div class="modal-head">
       <h3>🗂 Dynamic Name Aliases (/map)</h3>
