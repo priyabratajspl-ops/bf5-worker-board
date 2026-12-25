@@ -7406,7 +7406,173 @@ async function uploadFinalPdfToDrive() {
   var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '</body></html>';
+    '<script>
+/* ===== OFFICE <-> HOME CLOUD AUTO-SYNC ENGINE (GOOGLE APPS SCRIPT) ===== */
+(function () {
+  const SYNC_BADGE_ID = 'bf5CloudSyncBadge';
+  let _cloudSaveTimer = null;
+
+  function ensureSyncBadge_() {
+    let el = document.getElementById(SYNC_BADGE_ID);
+    if (!el) {
+      el = document.createElement('span');
+      el.id = SYNC_BADGE_ID;
+      el.style.cssText = 'font-size:10px;font-weight:700;padding:4px 8px;border-radius:4px;background:#334155;color:#e2e8f0;margin-left:6px;white-space:nowrap;cursor:pointer;';
+      el.title = 'Click to pull latest session from Google Drive Cloud';
+      el.onclick = () => pullCloudSession_(true);
+      const r1 = document.querySelector('.topbar-row1');
+      if (r1) r1.appendChild(el);
+    }
+    return el;
+  }
+
+  function setSyncStatus_(text, bg, color) {
+    const el = ensureSyncBadge_();
+    el.textContent = text;
+    el.style.background = bg || '#334155';
+    el.style.color = color || '#e2e8f0';
+  }
+
+  function getCloudCfg_() {
+    return {
+      url: (localStorage.getItem('bf5_cloud_url') || '').trim(),
+      pin: (localStorage.getItem('bf5_cloud_pin') || '2623').trim()
+    };
+  }
+
+  function buildSessionPayload_() {
+    const date = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+    return {
+      date: date,
+      attendance: Object.keys(att || {}).filter(k => att[k] === false),
+      extraWorkers: extraWorkers || {},
+      movedOut: movedOut || {},
+      tasksState: tasksState || {},
+      skippedTasks: (typeof skippedScheduledTasks !== 'undefined') ? skippedScheduledTasks : {},
+      areaRemarks: (typeof areaRemarks !== 'undefined') ? areaRemarks : {},
+      customAreas: (typeof customAreas !== 'undefined') ? customAreas : [],
+      frozen: !!frozen,
+      complianceState: (typeof complianceState !== 'undefined') ? complianceState : {},
+      complianceReasons: (typeof complianceReasons !== 'undefined') ? complianceReasons : {},
+      complianceRemarks: (typeof complianceRemarks !== 'undefined') ? complianceRemarks : {},
+      rspOverrides: (typeof rspOverrides !== 'undefined') ? rspOverrides : {},
+      contractOverrides: (typeof contractOverrides !== 'undefined') ? contractOverrides : {}
+    };
+  }
+
+  function applySessionPayload_(sess) {
+    if (!sess) return;
+    if (Array.isArray(allW)) allW.forEach(w => { if (w && w.name) att[w.name] = true; });
+    if (Array.isArray(workersRaw)) workersRaw.forEach(w => { if (w && w.name) att[w.name] = true; });
+    if (Array.isArray(sess.attendance)) sess.attendance.forEach(n => { att[n] = false; });
+
+    if (sess.extraWorkers) extraWorkers = sess.extraWorkers;
+    if (sess.movedOut) movedOut = sess.movedOut;
+    if (sess.tasksState) tasksState = sess.tasksState;
+    if (sess.skippedTasks) skippedScheduledTasks = sess.skippedTasks;
+    if (sess.areaRemarks) areaRemarks = sess.areaRemarks;
+    if (sess.customAreas) customAreas = sess.customAreas;
+    if (typeof sess.frozen === 'boolean') frozen = sess.frozen;
+    if (sess.complianceState) complianceState = sess.complianceState;
+    if (sess.complianceReasons && typeof complianceReasons !== 'undefined') complianceReasons = sess.complianceReasons;
+    if (sess.complianceRemarks && typeof complianceRemarks !== 'undefined') complianceRemarks = sess.complianceRemarks;
+    if (sess.rspOverrides) rspOverrides = sess.rspOverrides;
+    if (sess.contractOverrides) contractOverrides = sess.contractOverrides;
+
+    if (typeof renderS1 === 'function') renderS1();
+    if (typeof renderRSP === 'function') renderRSP();
+    if (typeof renderContract === 'function') renderContract();
+    if (typeof curStep !== 'undefined') {
+      if (curStep === 2 && typeof renderBoard === 'function') renderBoard();
+      else if (curStep === 3 && typeof renderDailyRSPBoard === 'function') renderDailyRSPBoard();
+      else if (curStep === 4 && typeof renderContractBoard === 'function') renderContractBoard();
+      else if (curStep === 5 && typeof renderTasks === 'function') renderTasks();
+      else if (curStep === 6 && typeof renderSum === 'function') renderSum();
+      else if (curStep === 7 && typeof renderCompliance === 'function') renderCompliance();
+    }
+  }
+
+  async function pushCloudSession_() {
+    const cfg = getCloudCfg_();
+    if (!cfg.url) {
+      setSyncStatus_('☁ Local Only', '#475569', '#cbd5e1');
+      return;
+    }
+    const payload = buildSessionPayload_();
+    setSyncStatus_('☁ Saving...', '#92400e', '#fef3c7');
+    try {
+      const res = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'saveSession',
+          pin: cfg.pin,
+          date: payload.date,
+          session: payload
+        })
+      });
+      const j = await res.json();
+      if (j && j.ok) {
+        setSyncStatus_('☁ Synced ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), '#14532d', '#bbf7d0');
+      } else {
+        setSyncStatus_('☁ Sync Err', '#7f1d1d', '#fecaca');
+      }
+    } catch (e) {
+      setSyncStatus_('☁ Offline', '#475569', '#cbd5e1');
+    }
+  }
+
+  async function pullCloudSession_(manual) {
+    const cfg = getCloudCfg_();
+    if (!cfg.url) {
+      setSyncStatus_('☁ Local Only', '#475569', '#cbd5e1');
+      if (manual) alert('Click "☁ Cloud" in the top bar first and paste your Google Apps Script Web App URL + PIN (2623).');
+      return;
+    }
+    const date = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+    setSyncStatus_('☁ Loading...', '#1e3a8a', '#dbeafe');
+    try {
+      const sep = cfg.url.indexOf('?') === -1 ? '?' : '&';
+      const res = await fetch(cfg.url + sep + 'action=getSession&date=' + encodeURIComponent(date) + '&pin=' + encodeURIComponent(cfg.pin));
+      const j = await res.json();
+      if (j && j.ok && j.session) {
+        applySessionPayload_(j.session);
+        setSyncStatus_('☁ Synced', '#14532d', '#bbf7d0');
+        if (manual && typeof showToast === 'function') showToast('☁ Pulled latest cloud session for ' + date);
+      } else {
+        setSyncStatus_('☁ New Day', '#334155', '#e2e8f0');
+        if (manual && typeof showToast === 'function') showToast('No cloud session saved yet for ' + date);
+      }
+    } catch (e) {
+      setSyncStatus_('☁ Offline', '#475569', '#cbd5e1');
+    }
+  }
+
+  if (typeof scheduleSessionSave === 'function') {
+    const _origSched = scheduleSessionSave;
+    scheduleSessionSave = function () {
+      _origSched();
+      if (_cloudSaveTimer) clearTimeout(_cloudSaveTimer);
+      _cloudSaveTimer = setTimeout(pushCloudSession_, 1800);
+    };
+  }
+
+  if (typeof setPlanDate === 'function') {
+    const _origSetDate = setPlanDate;
+    setPlanDate = async function (mode) {
+      await _origSetDate(mode);
+      await pullCloudSession_(false);
+    };
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    ensureSyncBadge_();
+    setTimeout(() => pullCloudSession_(false), 1200);
+  });
+})();
+</script>
+
+</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {
