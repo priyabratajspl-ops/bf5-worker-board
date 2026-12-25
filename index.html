@@ -1336,6 +1336,32 @@ body.hide-rk-card .rpt-nums {
 .p3-btn.ocr { background: #0d9488; }
 .p3-btn.appsheet { background: #ea580c; color: #131921; }
 
+
+/* ===== MOD 2: PIN-PROTECTED MORNING JOB LOCK ===== */
+.job-lock-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #d97706;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.job-lock-btn.is-locked {
+  background: #7f1d1d;
+  color: #fecaca;
+  border-color: #ef4444;
+}
+body.jobs-locked .tadd-btn,
+body.jobs-locked .trem-btn,
+body.jobs-locked .task-popup .tp-btn.add,
+body.jobs-locked .task-popup .tp-btn.rem {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1535,6 +1561,7 @@ body.hide-rk-card .rpt-nums {
   <div class="inline-search">
     <input type="text" id="task-search" placeholder="🔍 Search area, worker, or task description..." oninput="filterTaskCards()">
     <button class="bf" onclick="pullPendingToTomorrow()" style="background:#fff7ed;border:1px solid #ea580c;color:#9a3412;font-weight:700">↳ Pull Pending/Missed Tasks</button>
+    <button type="button" id="jobLockBtn" class="job-lock-btn" onclick="toggleMorningJobLock()" title="Lock jobs after morning allotment; requires Admin PIN to modify">🔓 Jobs: Unlocked</button>
   </div>
   <div class="task-stats" id="ts"></div>
   <div class="task-grid" id="tg"></div>
@@ -5029,6 +5056,7 @@ async function initApp(){
         if(sess.complianceState) complianceState=sess.complianceState;
         if(sess.complianceReasons) complianceReasons=sess.complianceReasons;
         if(sess.complianceRemarks) complianceRemarks=sess.complianceRemarks;
+        if(typeof sess.jobsLocked === 'boolean'){ jobsLockedState_=sess.jobsLocked; try{ localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_?'1':'0'); }catch(e){} syncJobLockUI_(); }
         // Restore RSP overrides (daily assignments)
         if(sess.rspOverrides) rspOverrides=sess.rspOverrides;
         // Restore Contract Supervisor overrides (daily assignments)
@@ -7406,7 +7434,271 @@ async function uploadFinalPdfToDrive() {
   var htmlContent = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>BF5_Report_' + dateStr + '</title></head><body>' +
     (document.getElementById('sc2')?.innerHTML || '') +
     (document.getElementById('printQrLinkBar')?.outerHTML || '') +
-    '</body></html>';
+    '<script>
+
+// ===== MOD 2: PIN-PROTECTED MORNING JOB LOCK =====
+var JOB_LOCK_PIN_ = '2623';
+var jobsLockedState_ = false;
+
+function getJobLockStorageKey_() {
+  var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0,10);
+  return 'bf5_jobs_locked_' + d;
+}
+function loadJobLockState_() {
+  try { jobsLockedState_ = localStorage.getItem(getJobLockStorageKey_()) === '1'; } catch (e) { jobsLockedState_ = false; }
+  syncJobLockUI_();
+}
+function syncJobLockUI_() {
+  document.body.classList.toggle('jobs-locked', !!jobsLockedState_);
+  var btn = document.getElementById('jobLockBtn');
+  if (btn) {
+    btn.classList.toggle('is-locked', !!jobsLockedState_);
+    btn.textContent = jobsLockedState_ ? '🔒 Jobs Locked (PIN Required)' : '🔓 Jobs: Unlocked';
+  }
+}
+function toggleMorningJobLock() {
+  if (!jobsLockedState_) {
+    if (!confirm('Lock morning jobs? After locking, nobody can add or delete tasks without the Admin PIN.')) return;
+    jobsLockedState_ = true;
+  } else {
+    var pin = prompt('Enter Admin PIN to unlock jobs:');
+    if (pin === null) return;
+    if (String(pin).trim() !== JOB_LOCK_PIN_) {
+      alert('Incorrect PIN. Jobs remain locked.');
+      return;
+    }
+    jobsLockedState_ = false;
+  }
+  try { localStorage.setItem(getJobLockStorageKey_(), jobsLockedState_ ? '1' : '0'); } catch (e) {}
+  syncJobLockUI_();
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  if (typeof showToast === 'function') showToast(jobsLockedState_ ? '🔒 Jobs locked' : '🔓 Jobs unlocked');
+}
+function requireJobUnlockPin_() {
+  if (!jobsLockedState_) return true;
+  var pin = prompt('Jobs are locked. Enter Admin PIN to modify tasks:');
+  if (pin === null) return false;
+  if (String(pin).trim() !== JOB_LOCK_PIN_) {
+    alert('Incorrect PIN. Task modification blocked.');
+    return false;
+  }
+  return true;
+}
+
+(function hookJobLockGuards_() {
+  var _prevAddTask = addTask;
+  addTask = function(areaId) {
+    if (!requireJobUnlockPin_()) return;
+    return _prevAddTask(areaId);
+  };
+  var _prevSubmitAddTask = submitAddTask;
+  submitAddTask = function() {
+    if (!requireJobUnlockPin_()) return;
+    return _prevSubmitAddTask();
+  };
+  var _prevRemoveTask = removeTask;
+  removeTask = function(areaId) {
+    if (!requireJobUnlockPin_()) return;
+    return _prevRemoveTask(areaId);
+  };
+  var _prevSubmitRemoveTask = submitRemoveTask;
+  submitRemoveTask = function() {
+    if (!requireJobUnlockPin_()) return;
+    return _prevSubmitRemoveTask();
+  };
+
+  var _prevSaveSess_jl = saveSession;
+  saveSession = async function() {
+    var origFetch = window.fetch;
+    window.fetch = function(url, opts) {
+      if (url === '/api/session/save' && opts && opts.body) {
+        try {
+          var parsed = JSON.parse(opts.body);
+          parsed.jobsLocked = !!jobsLockedState_;
+          opts = Object.assign({}, opts, { body: JSON.stringify(parsed) });
+        } catch (e) {}
+      }
+      return origFetch.apply(this, arguments);
+    };
+    try { return await _prevSaveSess_jl(); } finally { window.fetch = origFetch; }
+  };
+
+  document.addEventListener('DOMContentLoaded', loadJobLockState_);
+  setTimeout(loadJobLockState_, 400);
+})();
+
+</script>
+<script>
+/* ===== FINAL CLOUD SYNC ENGINE (PC <-> MOBILE VIA GOOGLE APPS SCRIPT) ===== */
+(function () {
+  const SYNC_BADGE_ID = 'bf5CloudSyncBadge';
+  let _cloudSaveTimer = null;
+
+  function ensureSyncBadge_() {
+    let el = document.getElementById(SYNC_BADGE_ID);
+    if (!el) {
+      el = document.createElement('span');
+      el.id = SYNC_BADGE_ID;
+      el.style.cssText = 'font-size:10px;font-weight:700;padding:4px 8px;border-radius:4px;background:#334155;color:#e2e8f0;margin-left:6px;white-space:nowrap;cursor:pointer;';
+      el.title = 'Click to pull latest session from Google Drive Cloud';
+      el.onclick = () => pullCloudSession_(true);
+      const r1 = document.querySelector('.topbar-row1');
+      if (r1) r1.appendChild(el);
+    }
+    return el;
+  }
+
+  function setSyncStatus_(text, bg, color) {
+    const el = ensureSyncBadge_();
+    el.textContent = text;
+    el.style.background = bg || '#334155';
+    el.style.color = color || '#e2e8f0';
+  }
+
+  function getCloudCfg_() {
+    return {
+      url: (localStorage.getItem('bf5_cloud_url') || '').trim(),
+      pin: (localStorage.getItem('bf5_cloud_pin') || '2623').trim()
+    };
+  }
+
+  function buildSessionPayload_() {
+    const date = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+    return {
+      date: date,
+      attendance: Object.keys(att || {}).filter(k => att[k] === false),
+      extraWorkers: extraWorkers || {},
+      movedOut: movedOut || {},
+      tasksState: tasksState || {},
+      skippedTasks: (typeof skippedScheduledTasks !== 'undefined') ? skippedScheduledTasks : {},
+      areaRemarks: (typeof areaRemarks !== 'undefined') ? areaRemarks : {},
+      customAreas: (typeof customAreas !== 'undefined') ? customAreas : [],
+      frozen: !!frozen,
+      complianceState: (typeof complianceState !== 'undefined') ? complianceState : {},
+      complianceReasons: (typeof complianceReasons !== 'undefined') ? complianceReasons : {},
+      complianceRemarks: (typeof complianceRemarks !== 'undefined') ? complianceRemarks : {},
+      rspOverrides: (typeof rspOverrides !== 'undefined') ? rspOverrides : {},
+      contractOverrides: (typeof contractOverrides !== 'undefined') ? contractOverrides : {},
+      jobsLocked: (typeof jobsLockedState_ !== 'undefined') ? !!jobsLockedState_ : false
+    };
+  }
+
+  function applySessionPayload_(sess) {
+    if (!sess) return;
+    if (Array.isArray(allW)) allW.forEach(w => { if (w && w.name) att[w.name] = true; });
+    if (Array.isArray(workersRaw)) workersRaw.forEach(w => { if (w && w.name) att[w.name] = true; });
+    if (Array.isArray(sess.attendance)) sess.attendance.forEach(n => { att[n] = false; });
+
+    if (sess.extraWorkers) extraWorkers = sess.extraWorkers;
+    if (sess.movedOut) movedOut = sess.movedOut;
+    if (sess.tasksState) tasksState = sess.tasksState;
+    if (sess.skippedTasks) skippedScheduledTasks = sess.skippedTasks;
+    if (sess.areaRemarks) areaRemarks = sess.areaRemarks;
+    if (sess.customAreas) customAreas = sess.customAreas;
+    if (typeof sess.frozen === 'boolean') frozen = sess.frozen;
+    if (sess.complianceState) complianceState = sess.complianceState;
+    if (sess.complianceReasons && typeof complianceReasons !== 'undefined') complianceReasons = sess.complianceReasons;
+    if (sess.complianceRemarks && typeof complianceRemarks !== 'undefined') complianceRemarks = sess.complianceRemarks;
+    if (sess.rspOverrides) rspOverrides = sess.rspOverrides;
+    if (sess.contractOverrides) contractOverrides = sess.contractOverrides;
+    if (typeof sess.jobsLocked === 'boolean' && typeof jobsLockedState_ !== 'undefined') {
+      jobsLockedState_ = sess.jobsLocked;
+      if (typeof syncJobLockUI_ === 'function') syncJobLockUI_();
+    }
+
+    if (typeof renderS1 === 'function') renderS1();
+    if (typeof renderRSP === 'function') renderRSP();
+    if (typeof renderContract === 'function') renderContract();
+    if (typeof curStep !== 'undefined') {
+      if (curStep === 2 && typeof renderBoard === 'function') renderBoard();
+      else if (curStep === 3 && typeof renderDailyRSPBoard === 'function') renderDailyRSPBoard();
+      else if (curStep === 4 && typeof renderContractBoard === 'function') renderContractBoard();
+      else if (curStep === 5 && typeof renderTasks === 'function') renderTasks();
+      else if (curStep === 6 && typeof renderSum === 'function') renderSum();
+      else if (curStep === 7 && typeof renderCompliance === 'function') renderCompliance();
+    }
+  }
+
+  async function pushCloudSession_() {
+    const cfg = getCloudCfg_();
+    if (!cfg.url) {
+      setSyncStatus_('☁ Local Only', '#475569', '#cbd5e1');
+      return;
+    }
+    const payload = buildSessionPayload_();
+    setSyncStatus_('☁ Saving...', '#92400e', '#fef3c7');
+    try {
+      const res = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'saveSession',
+          pin: cfg.pin,
+          date: payload.date,
+          session: payload
+        })
+      });
+      const j = await res.json();
+      if (j && j.ok) {
+        setSyncStatus_('☁ Synced ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), '#14532d', '#bbf7d0');
+      } else {
+        setSyncStatus_('☁ Sync Err', '#7f1d1d', '#fecaca');
+      }
+    } catch (e) {
+      setSyncStatus_('☁ Offline', '#475569', '#cbd5e1');
+    }
+  }
+
+  async function pullCloudSession_(manual) {
+    const cfg = getCloudCfg_();
+    if (!cfg.url) {
+      setSyncStatus_('☁ Local Only', '#475569', '#cbd5e1');
+      if (manual) alert('Click "☁ Cloud" in the top bar first and paste your Google Apps Script Web App URL + PIN.');
+      return;
+    }
+    const date = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+    setSyncStatus_('☁ Loading...', '#1e3a8a', '#dbeafe');
+    try {
+      const sep = cfg.url.indexOf('?') === -1 ? '?' : '&';
+      const res = await fetch(cfg.url + sep + 'action=getSession&date=' + encodeURIComponent(date) + '&pin=' + encodeURIComponent(cfg.pin));
+      const j = await res.json();
+      if (j && j.ok && j.session) {
+        applySessionPayload_(j.session);
+        setSyncStatus_('☁ Synced', '#14532d', '#bbf7d0');
+        if (manual && typeof showToast === 'function') showToast('☁ Pulled latest cloud session for ' + date);
+      } else {
+        setSyncStatus_('☁ New Day', '#334155', '#e2e8f0');
+        if (manual && typeof showToast === 'function') showToast('No cloud session saved yet for ' + date);
+      }
+    } catch (e) {
+      setSyncStatus_('☁ Offline', '#475569', '#cbd5e1');
+    }
+  }
+
+  if (typeof scheduleSessionSave === 'function') {
+    const _origSched = scheduleSessionSave;
+    scheduleSessionSave = function () {
+      _origSched();
+      if (_cloudSaveTimer) clearTimeout(_cloudSaveTimer);
+      _cloudSaveTimer = setTimeout(pushCloudSession_, 1800);
+    };
+  }
+
+  if (typeof setPlanDate === 'function') {
+    const _origSetDate = setPlanDate;
+    setPlanDate = async function (mode) {
+      await _origSetDate(mode);
+      await pullCloudSession_(false);
+    };
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    ensureSyncBadge_();
+    setTimeout(() => pullCloudSession_(false), 1200);
+  });
+})();
+</script>
+</body></html>';
   var base64Html = btoa(unescape(encodeURIComponent(htmlContent)));
   try {
     var r = await fetch(apiUrl, {

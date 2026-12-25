@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bf5-board-pwa-v1-r1';
+const CACHE_NAME = 'bf5-board-pwa-v1-r2';
 const ASSETS = [
   './',
   './index.html',
@@ -25,3 +25,8 @@ self.addEventListener('fetch', (e) => {
     fetch(e.request).catch(() => caches.match(e.request))
   );
 });
+```[cite: 23]
+
+### Upload & Verification
+* Because `index_final.html` is ~375 KB, downloading and uploading `index_final.html` (as `index.html`) and `sw_final.js` (as `sw.js`) directly to `priyabratajspl-ops/bf5-worker-board` is cleaner than pasting into a browser editor.
+* After GitHub Pages finishes deploying, open the app on your PC and OnePlus Nord 2T, do a hard refresh (**Ctrl + Shift + R** on PC; clear site data / reload on mobile), and verify your **☁ Cloud** URL and PIN (`2623`) are set on both devices.
