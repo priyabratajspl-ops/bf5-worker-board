@@ -5176,7 +5176,10 @@ function exportBeautifulPDF() {
   const pf = document.getElementById('pf-gen');
   if (pf) pf.textContent = 'Generated: ' + new Date().toLocaleString('en-IN');
   const prevTitle = document.title;
-  document.title = 'BF5_GShift_Report_' + getPlanDateStr();
+  const d = getPlanDateStr(); // "2026-12-26"
+  const m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const ddMMyyyy = m ? (m[3] + m[2] + m[1]) : d; // "26122026"
+  document.title = 'DAILY JOB ALLOTMENT ' + ddMMyyyy;
   window.print();
   setTimeout(() => { document.title = prevTitle; }, 1000);
 }
