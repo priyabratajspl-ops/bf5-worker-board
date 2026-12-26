@@ -7907,6 +7907,96 @@ async function handleLogbookOcrFile(ev) {
   };
 })();
 </script>
+<script>
+(function () {
+  function buildReportPayload_(dateStr) {
+    const built = (typeof buildWorkerTasksRecord === 'function')
+      ? buildWorkerTasksRecord()
+      : { workerGroups: [], areaTasks: [] };
+    const areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+    const present = Array.isArray(allW) ? allW.filter(w => att && att[w.name]).length : 0;
+    const total = Array.isArray(allW) ? allW.length : 0;
+    const deployedList = [];
+    const areaRemarksMap = {};
+    const complianceList = [];
+
+    areas.forEach(a => {
+      if (areaRemarks && areaRemarks[a.id]) areaRemarksMap[a.area] = areaRemarks[a.id];
+      (extraWorkers && extraWorkers[a.id] || []).forEach(ew => {
+        deployedList.push({ worker: ew.name, area: a.area, source: ew.source || 'Deployed' });
+      });
+      (tasksState && tasksState[a.id] || []).forEach((t, i) => {
+        const key = a.id + '-' + i;
+        complianceList.push({
+          area: a.area,
+          task: t.name,
+          adhoc: !!t.adhoc,
+          status: (complianceState && complianceState[key]) || 'pending',
+          reasonCode: (typeof complianceReasons !== 'undefined' && complianceReasons[key]) || '',
+          remark: (typeof complianceRemarks !== 'undefined' && complianceRemarks[key]) || ''
+        });
+      });
+    });
+
+    return {
+      date: dateStr,
+      counts: { present: present, absent: total - present, deployed: deployedList.length, total: total },
+      redeployments: deployedList,
+      workerGroups: built.workerGroups || [],
+      areaTasks: built.areaTasks || [],
+      areaRemarks: areaRemarksMap,
+      compliance: complianceList
+    };
+  }
+
+  async function uploadTypedPdfToDrive_(reportType) {
+    const apiUrl = (localStorage.getItem('bf5_cloud_url') || '').trim();
+    const pin = (localStorage.getItem('bf5_cloud_pin') || '2623').trim();
+    if (!apiUrl) {
+      alert('Configure your Google Apps Script Web App URL via ☁ Cloud first.');
+      return;
+    }
+    const dateStr = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+    const folderMode = localStorage.getItem('bf5_pdf_folder_mode') || 'dated';
+    const r = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'uploadPdf',
+        pin: pin,
+        date: dateStr,
+        folderMode: folderMode,
+        reportType: reportType,
+        payload: buildReportPayload_(dateStr)
+      })
+    });
+    const j = await r.json();
+    if (j && j.ok) {
+      if (typeof showToast === 'function') showToast('☁ Saved ' + j.fileName);
+      alert('Uploaded to Google Drive (' + j.folder + '): ' + j.fileName);
+    } else {
+      alert('PDF upload failed: ' + (j && j.error ? j.error : 'Unknown error'));
+    }
+  }
+
+  window.uploadFinalPdfToDrive = function () { return uploadTypedPdfToDrive_('daily_job'); };
+  window.uploadCompliancePdfToDrive = function () { return uploadTypedPdfToDrive_('compliance'); };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const savePdfBtn = document.querySelector('.p3-btn.pdf-drive');
+    if (savePdfBtn && !document.getElementById('compliancePdfDriveBtn')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'compliancePdfDriveBtn';
+      b.className = 'p3-btn pdf-drive';
+      b.style.background = '#0f766e';
+      b.textContent = '☁ Compliance PDF';
+      b.onclick = function () { uploadCompliancePdfToDrive(); };
+      savePdfBtn.insertAdjacentElement('afterend', b);
+    }
+  });
+})();
+</script>
 </body>
 </html>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
