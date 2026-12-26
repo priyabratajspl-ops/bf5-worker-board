@@ -7805,6 +7805,108 @@ async function handleLogbookOcrFile(ev) {
   });
 })();
 </script>
+<script>
+(function () {
+  if (typeof setPlanDate !== 'function') return;
+  const origSetPlanDate = setPlanDate;
+
+  function applyHistorySnapshotToBoard_(rec) {
+    if (!rec) return;
+    const areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+    const byAreaName = {};
+    areas.forEach(a => { byAreaName[String(a.area || '').trim().toUpperCase()] = a; });
+
+    // 1. Restore tasksState (including ADHOC flags) from history.areaTasks
+    if (Array.isArray(rec.areaTasks) && rec.areaTasks.length) {
+      const nextTasks = {};
+      areas.forEach(a => { nextTasks[a.id] = []; });
+      rec.areaTasks.forEach(at => {
+        const a = byAreaName[String(at.area || '').trim().toUpperCase()];
+        if (!a) return;
+        nextTasks[a.id] = (at.tasks || []).map(t => ({
+          name: t.name,
+          adhoc: !!t.adhoc
+        }));
+      });
+      tasksState = nextTasks;
+    }
+
+    // 2. Restore deployed chips from history.workerGroups (deployed: true)
+    if (Array.isArray(rec.workerGroups)) {
+      const nextExtra = {};
+      const nextMoved = {};
+      areas.forEach(a => { nextExtra[a.id] = []; });
+      rec.workerGroups.forEach(wg => {
+        if (!wg || !wg.deployed) return;
+        const a = byAreaName[String(wg.area || '').trim().toUpperCase()];
+        if (!a) return;
+        if (!nextExtra[a.id].some(x => x.name === wg.worker)) {
+          nextExtra[a.id].push({ name: wg.worker, source: wg.role || 'freed' });
+        }
+        nextMoved[wg.worker] = true;
+      });
+      extraWorkers = nextExtra;
+      movedOut = nextMoved;
+    }
+
+    // 3. Restore complianceState / reasons / remarks if present
+    if (Array.isArray(rec.compliance) && rec.compliance.length) {
+      const nextComp = {};
+      const nextReasons = {};
+      const nextRemarks = {};
+      areas.forEach(a => {
+        const list = tasksState[a.id] || [];
+        list.forEach((t, idx) => {
+          const match = rec.compliance.find(c =>
+            String(c.area || '').trim().toUpperCase() === String(a.area || '').trim().toUpperCase() &&
+            c.task === t.name
+          );
+          if (!match) return;
+          const key = a.id + '-' + idx;
+          if (match.status) nextComp[key] = match.status;
+          if (match.reasonCode) nextReasons[key] = match.reasonCode;
+          if (match.remark) nextRemarks[key] = match.remark;
+        });
+      });
+      complianceState = nextComp;
+      if (typeof complianceReasons !== 'undefined') complianceReasons = nextReasons;
+      if (typeof complianceRemarks !== 'undefined') complianceRemarks = nextRemarks;
+    }
+  }
+
+  window.setPlanDate = async function (mode) {
+    await origSetPlanDate(mode);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const picked = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : todayStr;
+    if (picked >= todayStr) return;
+
+    // Look up archived history for the picked past date
+    let rec = null;
+    try {
+      const localMap = JSON.parse(localStorage.getItem('bf5_local_history') || '{}') || {};
+      if (localMap[picked]) rec = localMap[picked];
+    } catch (e) {}
+
+    const url = (localStorage.getItem('bf5_cloud_url') || '').trim();
+    const pin = (localStorage.getItem('bf5_cloud_pin') || '2623').trim();
+    if (!rec && url) {
+      try {
+        const sep = url.indexOf('?') === -1 ? '?' : '&';
+        const r = await fetch(url + sep + 'action=getHistory&date=' + encodeURIComponent(picked) + '&pin=' + encodeURIComponent(pin));
+        const j = await r.json();
+        if (j && j.ok && j.record) rec = j.record;
+      } catch (e) {}
+    }
+
+    if (rec) {
+      applyHistorySnapshotToBoard_(rec);
+      if (typeof frozen !== 'undefined') frozen = true;
+      if (typeof go === 'function') go(6); // Jump straight to Share table view for that date
+      if (typeof showToast === 'function') showToast('Loaded saved history for ' + picked);
+    }
+  };
+})();
+</script>
 </body>
 </html>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
