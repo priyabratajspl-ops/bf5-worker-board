@@ -581,7 +581,8 @@ body.dark-mode .hist-table td { color: #f1f5f9; border-color: #334155; }
   .topbar, #planBanner, .sbar, .undo-btn, .toast, #footerBand,
   .modal-overlay, .hist-overlay, #mappingsPage, .ptray,
   .rpt-sec p[style*="fff8e1"], .remark-edit-icon, .remark-placeholder,
-  .ctrl, .fmsg, .att-tabs, .bfilter, .blegend, .inline-search {
+  .ctrl, .fmsg, .att-tabs, .bfilter, .blegend, .inline-search,
+  .supervisor-warn-banner, #sc2 > div[style*="fff7ed"] {
     display: none !important;
   }
   .view { display: none !important; }
@@ -4073,6 +4074,30 @@ function renderSum(){
 
   if(!ol.length&&!missedAreas.length)h+=`<div class="rpt-sec" style="text-align:center;padding:20px"><div style="font-size:24px">✅</div><div style="font-size:14px;font-weight:700;color:#166534;margin-top:6px">All Present — No Gaps!</div></div>`;
   document.getElementById('sc2').innerHTML=h;
+(function warnMissingSupervisorsOnStep6_() {
+  const host = document.getElementById('sc2');
+  if (!host || !Array.isArray(workersRaw)) return;
+  const missing = [];
+  getAllAreas().forEach(a => {
+    const skilledP = (a.skilled || []).filter(s => att[s] !== false && !movedOut[s]);
+    const helpersP = (a.unskilled || []).filter(u => att[u] && !movedOut[u]);
+    const extrasP = extraWorkers[a.id] || [];
+    if (!skilledP.length && !helpersP.length && !extrasP.length) return;
+
+    const hasRsp = workersRaw.some(w => w.role === 'RSP Supervisor' && rspInGroup(w, a.id) && att[w.name] !== false);
+    const hasCtr = workersRaw.some(w => w.role === 'Contract Supervisor' && (getContractGroupIds(w) || []).includes(a.id) && att[w.name] !== false);
+    if (!hasRsp || !hasCtr) {
+      missing.push(a.area + ' (' + [!hasRsp ? 'no RSP' : '', !hasCtr ? 'no Contract' : ''].filter(Boolean).join(', ') + ')');
+    }
+  });
+  if (!missing.length) return;
+  const banner = document.createElement('div');
+  banner.className = 'supervisor-warn-banner';
+  banner.style.cssText = 'margin:8px 0;padding:8px 12px;border-radius:6px;background:#fff7ed;border:1.5px solid #ea580c;color:#9a3412;font-size:12px;font-weight:700;';
+  banner.textContent = '⚠️ Unassigned Supervisors (' + missing.length + '): ' + missing.join(' • ');
+  const tbl = host.querySelector('.deploy-tbl');
+  if (tbl) host.insertBefore(banner, tbl);
+})();
 }
 
 function genTxt(){
@@ -5087,7 +5112,12 @@ async function initApp(){
     const sessRes=await fetch('/api/session');
     if(sessRes.ok){
       const sess=await sessRes.json();
-      if(sess && sess.date===new Date().toISOString().slice(0,10)){
+      const _nowIst = new Date();
+const _todayIst =
+  _nowIst.getFullYear() + '-' +
+  String(_nowIst.getMonth() + 1).padStart(2, '0') + '-' +
+  String(_nowIst.getDate()).padStart(2, '0');
+if (sess && sess.date === _todayIst) {
         // Restore attendance (absent list)
         if(sess.attendance && sess.attendance.length){
           sess.attendance.forEach(name=>{att[name]=false;});
