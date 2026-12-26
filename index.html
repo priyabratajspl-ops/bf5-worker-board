@@ -7481,161 +7481,209 @@ async function handleLogbookOcrFile(ev) {
       alert('OCR failed: ' + e.message);
     }
   };
-  reader.readAsDataURL(file);
+ reader.readAsDataURL(file);
 }
-
-// Cloud History fallback for saveHistory & openHistory on GitHub Pages
-var _prevSaveHistory_p3 = saveHistory;
-saveHistory = async function() {
-  await _prevSaveHistory_p3();
-  var apiUrl = localStorage.getItem('bf5_cloud_url') || '';
-  var pin = localStorage.getItem('bf5_cloud_pin') || '2026';
-  if (!apiUrl) return;
-  var today = getPlanDateStr();
-  var built = buildWorkerTasksRecord();
-  var comp = [];
-  getAllAreas().forEach(function(a) {
-    (tasksState[a.id] || []).forEach(function(t, i) {
-      comp.push({ area: a.area, task: t.name, adhoc: !!t.adhoc, status: complianceState[a.id + '-' + i] || null });
-    });
-  });
-  try {
-    await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'saveHistory',
-        pin: pin,
-        date: today,
-        record: { date: today, workerGroups: built.workerGroups, areaTasks: built.areaTasks, compliance: comp, savedAt: new Date().toISOString() }
-      })
-    });
-    try {
-      var localHist = JSON.parse(localStorage.getItem('bf5_local_history') || '{}');
-      localHist[today] = { date: today, workerGroups: built.workerGroups, areaTasks: built.areaTasks, compliance: comp, savedAt: new Date().toISOString() };
-      localStorage.setItem('bf5_local_history', JSON.stringify(localHist));
-    } catch (e) {}
-  } catch (e) {}
-};
-
 </script>
 <script>
+/* ===== CLOUD + LOCAL HISTORY PATCH (NO 404 TOAST ON GITHUB PAGES) ===== */
+/* ===== CLOUD + LOCAL HISTORY PATCH (NO 404 TOAST ON GITHUB PAGES) ===== */
 (function () {
-  var timer = null;
-  function cfg() {
+  function getCloudHistoryCfg_() {
     return {
       url: (localStorage.getItem('bf5_cloud_url') || '').trim(),
       pin: (localStorage.getItem('bf5_cloud_pin') || '2623').trim()
     };
   }
-  function ensureBadge() {
-    var el = document.getElementById('bf5SyncBadge');
-    if (!el) {
-      el = document.createElement('span');
-      el.id = 'bf5SyncBadge';
-      el.style.cssText = 'font-size:10px;font-weight:700;padding:4px 8px;border-radius:4px;background:#334155;color:#e2e8f0;margin-left:6px;cursor:pointer;';
-      el.title = 'Click to pull latest session from Google Drive';
-      el.onclick = function () { pull(true); };
-      var r1 = document.querySelector('.topbar-row1');
-      if (r1) r1.appendChild(el);
+
+  function readLocalHistoryMap_() {
+    try {
+      return JSON.parse(localStorage.getItem('bf5_local_history') || '{}') || {};
+    } catch (e) {
+      return {};
     }
-    return el;
   }
-  function setBadge(txt, bg, fg) {
-    var el = ensureBadge();
-    el.textContent = txt;
-    el.style.background = bg;
-    el.style.color = fg;
+
+  function writeLocalHistoryRecord_(date, record) {
+    try {
+      const map = readLocalHistoryMap_();
+      map[date] = record;
+      localStorage.setItem('bf5_local_history', JSON.stringify(map));
+    } catch (e) {}
   }
-  function payload() {
-    var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+
+  function buildHistoryRecordForDate_(date) {
+    const built = (typeof buildWorkerTasksRecord === 'function')
+      ? buildWorkerTasksRecord()
+      : { workerGroups: [], areaTasks: [] };
+
+    const compliance = [];
+    const areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+    areas.forEach(function (a) {
+      const tasks = (typeof tasksState !== 'undefined' && tasksState[a.id]) || [];
+      tasks.forEach(function (t, i) {
+        const key = a.id + '-' + i;
+        compliance.push({
+          area: a.area,
+          task: t.name,
+          adhoc: !!(t && t.adhoc),
+          status: (typeof complianceState !== 'undefined' && complianceState[key]) || null,
+          reasonCode: (typeof complianceReasons !== 'undefined' && complianceReasons[key]) || null,
+          remark: (typeof complianceRemarks !== 'undefined' && complianceRemarks[key]) || null
+        });
+      });
+    });
+
     return {
-      date: d,
-      attendance: Object.keys(att || {}).filter(function (k) { return att[k] === false; }),
-      extraWorkers: extraWorkers || {},
-      movedOut: movedOut || {},
-      tasksState: tasksState || {},
-      skippedTasks: (typeof skippedScheduledTasks !== 'undefined') ? skippedScheduledTasks : {},
-      areaRemarks: (typeof areaRemarks !== 'undefined') ? areaRemarks : {},
-      customAreas: (typeof customAreas !== 'undefined') ? customAreas : [],
-      frozen: !!frozen,
-      complianceState: (typeof complianceState !== 'undefined') ? complianceState : {},
-      complianceReasons: (typeof complianceReasons !== 'undefined') ? complianceReasons : {},
-      complianceRemarks: (typeof complianceRemarks !== 'undefined') ? complianceRemarks : {},
-      rspOverrides: (typeof rspOverrides !== 'undefined') ? rspOverrides : {},
-      contractOverrides: (typeof contractOverrides !== 'undefined') ? contractOverrides : {}
+      date: date,
+      workerGroups: built.workerGroups || [],
+      areaTasks: built.areaTasks || [],
+      compliance: compliance,
+      savedAt: new Date().toISOString()
     };
   }
-  function applySess(s) {
-    if (!s) return;
-    if (Array.isArray(allW)) allW.forEach(function (w) { if (w && w.name) att[w.name] = true; });
-    if (Array.isArray(s.attendance)) s.attendance.forEach(function (n) { att[n] = false; });
-    if (s.extraWorkers) extraWorkers = s.extraWorkers;
-    if (s.movedOut) movedOut = s.movedOut;
-    if (s.tasksState) tasksState = s.tasksState;
-    if (s.skippedTasks) skippedScheduledTasks = s.skippedTasks;
-    if (s.areaRemarks) areaRemarks = s.areaRemarks;
-    if (s.customAreas) customAreas = s.customAreas;
-    if (typeof s.frozen === 'boolean') frozen = s.frozen;
-    if (s.complianceState) complianceState = s.complianceState;
-    if (s.complianceReasons) complianceReasons = s.complianceReasons;
-    if (s.complianceRemarks) complianceRemarks = s.complianceRemarks;
-    if (s.rspOverrides) rspOverrides = s.rspOverrides;
-    if (s.contractOverrides) contractOverrides = s.contractOverrides;
-    if (typeof renderS1 === 'function') renderS1();
-    if (typeof renderRSP === 'function') renderRSP();
-    if (typeof renderContract === 'function') renderContract();
-    if (curStep === 2 && typeof renderBoard === 'function') renderBoard();
-    else if (curStep === 3 && typeof renderDailyRSPBoard === 'function') renderDailyRSPBoard();
-    else if (curStep === 4 && typeof renderContractBoard === 'function') renderContractBoard();
-    else if (curStep === 5 && typeof renderTasks === 'function') renderTasks();
-    else if (curStep === 6 && typeof renderSum === 'function') renderSum();
-    else if (curStep === 7 && typeof renderCompliance === 'function') renderCompliance();
-  }
-  async function push() {
-    var c = cfg();
-    if (!c.url) { setBadge('☁ Local Only', '#475569', '#cbd5e1'); return; }
-    var p = payload();
-    setBadge('☁ Saving...', '#92400e', '#fef3c7');
-    try {
-      var r = await fetch(c.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'saveSession', pin: c.pin, date: p.date, session: p })
-      });
-      var j = await r.json();
-      if (j && j.ok) setBadge('☁ Synced ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), '#14532d', '#bbf7d0');
-      else setBadge('☁ Sync Err', '#7f1d1d', '#fecaca');
-    } catch (e) { setBadge('☁ Offline', '#475569', '#cbd5e1'); }
-  }
-  async function pull(manual) {
-    var c = cfg();
-    if (!c.url) { setBadge('☁ Local Only', '#475569', '#cbd5e1'); return; }
-    var d = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
-    setBadge('☁ Loading...', '#1e3a8a', '#dbeafe');
-    try {
-      var sep = c.url.indexOf('?') === -1 ? '?' : '&';
-      var r = await fetch(c.url + sep + 'action=getSession&date=' + encodeURIComponent(d) + '&pin=' + encodeURIComponent(c.pin));
-      var j = await r.json();
-      if (j && j.ok && j.session) {
-        applySess(j.session);
-        setBadge('☁ Synced', '#14532d', '#bbf7d0');
-        if (manual && typeof showToast === 'function') showToast('☁ Pulled ' + d);
-      } else { setBadge('☁ New Day', '#334155', '#e2e8f0'); }
-    } catch (e) { setBadge('☁ Offline', '#475569', '#cbd5e1'); }
-  }
-  if (typeof scheduleSessionSave === 'function') {
-    var origSave = scheduleSessionSave;
-    scheduleSessionSave = function () { origSave(); clearTimeout(timer); timer = setTimeout(push, 1800); };
-  }
-  if (typeof setPlanDate === 'function') {
-    var origDate = setPlanDate;
-    setPlanDate = async function (m) { await origDate(m); await pull(false); };
-  }
-  document.addEventListener('DOMContentLoaded', function () {
-    ensureBadge();
-    setTimeout(function () { pull(false); }, 1200);
-  });
+
+  window.saveHistory = async function () {
+    const date = (typeof getPlanDateStr === 'function')
+      ? getPlanDateStr()
+      : new Date().toISOString().slice(0, 10);
+    const record = buildHistoryRecordForDate_(date);
+
+    // 1. Always save locally first
+    writeLocalHistoryRecord_(date, record);
+
+    const cfg = getCloudHistoryCfg_();
+    let cloudOk = false;
+
+    // 2. Push to Google Apps Script Cloud backend if configured
+    if (cfg.url) {
+      try {
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveHistory',
+            pin: cfg.pin,
+            date: date,
+            record: record
+          })
+        });
+        const j = await res.json();
+        cloudOk = !!(j && j.ok);
+      } catch (e) {
+        cloudOk = false;
+      }
+    } else if (window.location.protocol.startsWith('http')) {
+      // 3. Local Node server fallback only when no Cloud URL is configured
+      try {
+        const r = await fetch('/api/history/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record)
+        });
+        if (r.ok) {
+          if (typeof showToast === 'function') showToast('Day saved to history!');
+          return;
+        }
+      } catch (e) {}
+    }
+
+    if (typeof showToast === 'function') {
+      showToast(cloudOk ? ('☁ History saved for ' + date) : ('💾 Saved locally for ' + date));
+    }
+  };
+
+  window.openHistory = async function () {
+    const overlay = document.getElementById('histOverlay');
+    const sel = document.getElementById('hist-dates');
+    if (overlay) overlay.classList.add('show');
+    if (!sel) return;
+
+    sel.innerHTML = '<option value="">Loading...</option>';
+    const dateSet = new Set(Object.keys(readLocalHistoryMap_()));
+    const cfg = getCloudHistoryCfg_();
+
+    if (cfg.url) {
+      try {
+        const sep = cfg.url.indexOf('?') === -1 ? '?' : '&';
+        const r = await fetch(
+          cfg.url + sep + 'action=listHistory&pin=' + encodeURIComponent(cfg.pin)
+        );
+        const j = await r.json();
+        if (j && j.ok && Array.isArray(j.dates)) {
+          j.dates.forEach(function (d) { dateSet.add(d); });
+        }
+      } catch (e) {}
+    } else if (window.location.protocol.startsWith('http')) {
+      try {
+        const r = await fetch('/api/history');
+        if (r.ok) {
+          const data = await r.json();
+          if (Array.isArray(data.dates)) data.dates.forEach(function (d) { dateSet.add(d); });
+        }
+      } catch (e) {}
+    }
+
+    const dates = Array.from(dateSet).sort().reverse();
+    if (dates.length) {
+      sel.innerHTML =
+        '<option value="">-- Select date --</option>' +
+        dates.map(function (d) {
+          const lbl = (typeof formatHistDate === 'function') ? formatHistDate(d) : d;
+          return '<option value="' + d + '">' + lbl + '</option>';
+        }).join('');
+    } else {
+      sel.innerHTML = '<option value="">No history yet</option>';
+    }
+  };
+
+  window.loadHistoryDate = async function () {
+    const sel = document.getElementById('hist-dates');
+    const cont = document.getElementById('hist-content');
+    const date = sel ? sel.value : '';
+    if (!date || !cont) return;
+
+    cont.innerHTML = '<p class="hist-empty">Loading...</p>';
+    let record = null;
+    const cfg = getCloudHistoryCfg_();
+
+    if (cfg.url) {
+      try {
+        const sep = cfg.url.indexOf('?') === -1 ? '?' : '&';
+        const r = await fetch(
+          cfg.url + sep + 'action=getHistory&date=' + encodeURIComponent(date) + '&pin=' + encodeURIComponent(cfg.pin)
+        );
+        const j = await r.json();
+        if (j && j.ok && j.record) {
+          record = j.record;
+          writeLocalHistoryRecord_(date, record);
+        }
+      } catch (e) {}
+    }
+
+    if (!record) {
+      const localMap = readLocalHistoryMap_();
+      if (localMap[date]) record = localMap[date];
+    }
+
+    if (!record && !cfg.url && window.location.protocol.startsWith('http')) {
+      try {
+        const r = await fetch('/api/history/' + encodeURIComponent(date));
+        if (r.ok) record = await r.json();
+      } catch (e) {}
+    }
+
+    if (!record) {
+      cont.innerHTML = '<p class="hist-empty">No data for this date</p>';
+      return;
+    }
+
+    _histRecord = record;
+    const tabs = document.getElementById('hist-tabs');
+    if (tabs) tabs.style.display = 'flex';
+    _histTab = 'workers';
+    if (typeof updateHistTabs === 'function') updateHistTabs();
+    if (typeof renderHistoryView === 'function') renderHistoryView();
+  };
 })();
 </script>
 </body>
