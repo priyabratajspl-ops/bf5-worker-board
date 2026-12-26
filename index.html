@@ -1959,6 +1959,9 @@ body.hide-rk-card .rpt-nums {
 
 <script>
 // DATA — loaded from JSON files
+const IS_GITHUB_PAGES_ = location.hostname.endsWith('github.io');
+const HAS_CLOUD_SYNC_ = !!(localStorage.getItem('bf5_cloud_url') || '').trim();
+const USE_LOCAL_API_ = !IS_GITHUB_PAGES_ && !HAS_CLOUD_SYNC_ && location.protocol.startsWith('http');
 let areasData=[];
 let poolNames=[];
 let sW=[], uW=[], poolW=[], allW=[];
@@ -2088,6 +2091,7 @@ function scheduleSessionSave(){
   _saveTimer=setTimeout(saveSession, 2000);
 }
 async function saveSession(){
+  if (!USE_LOCAL_API_) return;
   const today=getPlanDateStr();
   const session={
     date:today,
@@ -2534,7 +2538,7 @@ function submitRemoveRSP(){
 
 async function saveWorkersData(){
   try {
-    const res = await fetch('/api/workers/save', {
+    if (!USE_LOCAL_API_) return; const res = await fetch('/api/workers/save', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(workersRaw)
@@ -3540,7 +3544,7 @@ function saveMappingChanges(){
 
 function persistWorkers(){
   // Save to server via API if available
-  if(window.location.protocol.startsWith('http')){
+  if(USE_LOCAL_API_){
     fetch('/api/workers/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(workersRaw)})
       .then(r=>{if(r.ok)console.log('Workers saved to server');})
       .catch(()=>console.warn('Server save failed'));
@@ -3549,7 +3553,7 @@ function persistWorkers(){
   try{localStorage.setItem('bf5_workers',JSON.stringify(workersRaw));}catch(e){}
 }
 function persistGroups(){
-  if(window.location.protocol.startsWith('http')){
+  if(USE_LOCAL_API_){
     fetch('/api/groups/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(groupsRaw)})
       .then(r=>{if(r.ok)console.log('Groups saved to server');})
       .catch(()=>console.warn('Server save failed'));
@@ -4912,7 +4916,7 @@ function renderHistCompliance(cont){
 async function refreshTasksFromMaster(){
   try{
     let freshTasksRaw = null;
-    if(window.location.protocol.startsWith('http')){
+    if (!IS_GITHUB_PAGES_ && window.location.protocol.startsWith('http')) {
       try{
         const tRes=await fetch('data/tasks.json?_='+ Date.now());
         if(tRes.ok){
@@ -5205,8 +5209,8 @@ async function initApp(){
   applyMechanicalRiggingSplit_();
 
   // RESTORE SESSION — if saved today, rehydrate attendance/board/tasks
-  try{
-    const sessRes=await fetch('/api/session');
+ if (USE_LOCAL_API_) try{
+  const sessRes=await fetch('/api/session');
     if(sessRes.ok){
       const sess=await sessRes.json();
       const _nowIst = new Date();
@@ -5227,8 +5231,6 @@ if (sess && sess.date === _todayIst) {
         // Restore task state (includes adhoc) + AUTO-MERGE new scheduled tasks
         if(sess.tasksState) {
           tasksState=sess.tasksState;
-if (sess.complianceReasons) complianceReasons = sess.complianceReasons;
-if (sess.complianceRemarks) complianceRemarks = sess.complianceRemarks;
           // AUTO-MERGE: Detect and add any NEW scheduled tasks from Job Master
           const todayTasks=getTodaysTasks(tasksRaw);
           let newTasksAdded=0;
@@ -5633,8 +5635,8 @@ async function loadAnalytics(days) {
   document.getElementById('an-tab-30').classList.toggle('active', days === 30);
   const cont = document.getElementById('an-content');
   cont.innerHTML = '<p class="hist-empty">Calculating ' + (days === 7 ? 'weekly' : 'monthly') + ' analytics...</p>';
-  try {
-    const r = await fetch('/api/history');
+  if (typeof USE_LOCAL_API_ !== 'undefined' && USE_LOCAL_API_) try {
+  const r = await fetch('/api/history');
     const data = r.ok ? await r.json() : { dates: [] };
     const dates = (data.dates || []).slice(0, days);
     if (!dates.length) {
@@ -6921,28 +6923,30 @@ async function scan7DayBacklog_() {
   });
 
   // 2. Saved history records (up to 7 days)
-  try {
-    var r = await fetch('/api/history');
-    if (r && r.ok) {
-      var data = await r.json();
-      var dates = (data.dates || []).slice(0, 7);
-      for (var d = 0; d < dates.length; d++) {
-        try {
-          var rr = await fetch('/api/history/' + dates[d]);
-          if (!rr.ok) continue;
-          var rec = await rr.json();
-          (rec.compliance || []).forEach(function(c) {
-            var st = c.status || (c.complied === true ? 'complied' : c.complied === false ? 'missed' : 'pending');
-            if (st === 'missed' || st === 'inprogress') {
-              var key = (c.area || '') + '||' + String(c.task || '').toUpperCase();
-              streakMap[key] = (streakMap[key] || 0) + 1;
-              items.push({ area: c.area, task: c.task, date: dates[d], status: st, streak: streakMap[key] });
-            }
-          });
-        } catch (e) {}
+  if (typeof USE_LOCAL_API_ !== 'undefined' && USE_LOCAL_API_) {
+    try {
+      var r = await fetch('/api/history');
+      if (r && r.ok) {
+        var data = await r.json();
+        var dates = (data.dates || []).slice(0, 7);
+        for (var d = 0; d < dates.length; d++) {
+          try {
+            var rr = await fetch('/api/history/' + dates[d]);
+            if (!rr.ok) continue;
+            var rec = await rr.json();
+            (rec.compliance || []).forEach(function(c) {
+              var st = c.status || (c.complied === true ? 'complied' : c.complied === false ? 'missed' : 'pending');
+              if (st === 'missed' || st === 'inprogress') {
+                var key = (c.area || '') + '||' + String(c.task || '').toUpperCase();
+                streakMap[key] = (streakMap[key] || 0) + 1;
+                items.push({ area: c.area, task: c.task, date: dates[d], status: st, streak: streakMap[key] });
+              }
+            });
+          } catch (e) {}
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
   // Deduplicate by area+task keeping highest streak
   var best = {};
