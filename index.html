@@ -1449,6 +1449,24 @@ body.hide-rk-card .rpt-nums {
 .topbar-row1 { overflow: visible !important; }
 .more-menu-wrap { display: inline-flex !important; margin-left: auto !important; flex-shrink: 0; }
 .att-tab { font-size: 10.5px !important; letter-spacing: -0.2px; } 
+.ocr-overlay {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, .65);
+  display: none; align-items: center; justify-content: center; z-index: 9999; padding: 14px;
+}
+.ocr-overlay.open { display: flex; }
+.ocr-modal {
+  width: min(760px, 100%); max-height: 88vh; overflow: auto;
+  background: #fff; color: #0f172a; border-radius: 10px; padding: 16px;
+  box-shadow: 0 20px 50px rgba(0,0,0,.35); font-size: 13px;
+}
+.ocr-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ocr-rows { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.ocr-row {
+  display: grid; grid-template-columns: 160px 1fr 90px; gap: 8px; align-items: center;
+  padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc;
+}
+.ocr-row input, .ocr-row select { width: 100%; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 5px; }
+@media (max-width: 640px) { .ocr-row { grid-template-columns: 1fr; } }
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -8352,7 +8370,88 @@ async function handleLogbookOcrFile(ev) {
 
   document.addEventListener('DOMContentLoaded', populateMoreMenu_);
 })();
+function openOcrReviewModal(initialText) {
+  const modal = document.getElementById('ocrReviewModal');
+  const ta = document.getElementById('ocrRawInput');
+  if (!modal || !ta) return;
+  if (typeof initialText === 'string') ta.value = initialText;
+  modal.classList.add('open');
+  if (ta.value.trim()) parseOcrTextToRows();
+}
+
+function closeOcrReviewModal() {
+  const modal = document.getElementById('ocrReviewModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function parseOcrTextToRows() {
+  const ta = document.getElementById('ocrRawInput');
+  const host = document.getElementById('ocrReviewRows');
+  if (!ta || !host) return;
+  const areas = typeof getAllAreas === 'function' ? getAllAreas() : [];
+  const opts = areas.map(a => `<option value="${a.id}">${a.area}</option>`).join('');
+  const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+  host.innerHTML = lines.map((line, i) => `
+    <div class="ocr-row" data-idx="${i}">
+      <select class="ocr-area">${opts}</select>
+      <input type="text" class="ocr-text" value="${line.replace(/"/g, '&quot;')}">
+      <label style="display:flex;gap:6px;align-items:center;font-weight:600;">
+        <input type="checkbox" class="ocr-keep" checked> Add
+      </label>
+    </div>
+  `).join('');
+}
+
+function applyOcrReviewedItems() {
+  const host = document.getElementById('ocrReviewRows');
+  if (!host) return;
+  let added = 0;
+  host.querySelectorAll('.ocr-row').forEach(row => {
+    if (!row.querySelector('.ocr-keep')?.checked) return;
+    const areaId = row.querySelector('.ocr-area')?.value;
+    const text = (row.querySelector('.ocr-text')?.value || '').trim();
+    if (!areaId || !text) return;
+    if (!Array.isArray(tasksState[areaId])) tasksState[areaId] = [];
+    if (!tasksState[areaId].some(t => t.name === text)) {
+      tasksState[areaId].push({ name: text, adhoc: true, source: 'ocr' });
+      added++;
+    }
+  });
+  if (typeof renderTasks === 'function') renderTasks();
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  if (typeof showToast === 'function') showToast(added ? `📷 Added ${added} OCR task(s)` : 'No new OCR tasks applied');
+  closeOcrReviewModal();
+}
+
+(function mountOcrLauncher_() {
+  if (document.getElementById('ocr-open-btn')) return;
+  const target = document.getElementById('comp-reason-bar') || document.querySelector('.topbar');
+  if (!target) return;
+  const btn = document.createElement('button');
+  btn.id = 'ocr-open-btn';
+  btn.type = 'button';
+  btn.className = 'bf';
+  btn.textContent = '📷 OCR Review';
+  btn.onclick = () => openOcrReviewModal();
+  target.appendChild(btn);
+})();
 </script>
+<div id="ocrReviewModal" class="ocr-overlay" role="dialog" aria-modal="true" aria-labelledby="ocrModalTitle">
+  <div class="ocr-modal">
+    <div class="ocr-head">
+      <strong id="ocrModalTitle">📷 OCR Review &amp; Apply to BF-5 Board</strong>
+      <button type="button" class="bf" onclick="closeOcrReviewModal()">✕ Close</button>
+    </div>
+    <textarea id="ocrRawInput" rows="3" style="width:100%;padding:8px;border:1px solid #94a3b8;border-radius:6px;"
+      placeholder="Paste OCR text here (one job/remark per line) or open via openOcrReviewModal(lines)..."></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+      <button type="button" class="bf" onclick="parseOcrTextToRows()">Parse Lines</button>
+      <button type="button" class="bf" style="background:#0f766e;color:#fff;" onclick="applyOcrReviewedItems()">✓ Apply Checked</button>
+    </div>
+    <div id="ocrReviewRows" class="ocr-rows"></div>
+  </div>
+</div>
 </body>
 </html>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
