@@ -4650,6 +4650,85 @@ function renderCompliance(){
   `;
   document.getElementById('comp-body').innerHTML=cards.join('');
   const cnb = document.getElementById('comp-nav-badge'); if (cnb) cnb.textContent = totalTasks ? '(' + pct + '%)' : '';
+  // line 4652: document.getElementById('comp-body').innerHTML = cards.join('');
+(function enhanceComplianceFilter_() {
+  const host = document.getElementById('comp-body');
+  const summary = document.getElementById('comp-summary');
+  if (!host || !summary || document.getElementById('comp-reason-bar')) return;
+
+  const bar = document.createElement('div');
+  bar.id = 'comp-reason-bar';
+  bar.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 12px;padding:8px 12px;border-radius:6px;background:var(--amz-card);border:1px solid var(--amz-border);font-size:12px;';
+
+  const sel = document.createElement('select');
+  sel.id = 'comp-reason-filter';
+  sel.className = 'comp-reason-select';
+  sel.innerHTML =
+    '<option value="ALL">All Tasks</option>' +
+    '<option value="OPEN">Missed / In Progress Only</option>' +
+    (typeof REASON_CODES_ !== 'undefined' ? REASON_CODES_ : [])
+      .map(r => '<option value="' + r + '">' + r + '</option>').join('');
+
+  const carryBtn = document.createElement('button');
+  carryBtn.type = 'button';
+  carryBtn.className = 'bf';
+  carryBtn.style.cssText = 'background:#fff7ed;border:1px solid #ea580c;color:#9a3412;font-weight:700;';
+  carryBtn.textContent = '↳ Carry Over Filtered';
+
+  function applyFilter() {
+    const mode = sel.value;
+    const areas = getAllAreas();
+    host.querySelectorAll('.comp-card').forEach(card => {
+      const areaName = (card.querySelector('.comp-card-head span')?.textContent || '').trim();
+      const area = areas.find(a => a.area === areaName);
+      if (!area) return;
+      let visibleInCard = 0;
+      card.querySelectorAll('.comp-item').forEach((row, idx) => {
+        const key = area.id + '-' + idx;
+        const st = complianceState[key];
+        const rc = (typeof complianceReasons !== 'undefined' && complianceReasons[key]) || '';
+        const match =
+          mode === 'ALL' ||
+          (mode === 'OPEN' && (st === 'missed' || st === 'inprogress')) ||
+          (rc === mode);
+        row.style.display = match ? '' : 'none';
+        if (match) visibleInCard++;
+      });
+      card.style.display = visibleInCard ? '' : 'none';
+    });
+  }
+
+  sel.onchange = applyFilter;
+  carryBtn.onclick = () => {
+    const mode = sel.value;
+    const areas = getAllAreas();
+    let added = 0;
+    areas.forEach(a => {
+      const list = tasksState[a.id] || [];
+      list.forEach((t, idx) => {
+        const key = a.id + '-' + idx;
+        const st = complianceState[key];
+        const rc = (typeof complianceReasons !== 'undefined' && complianceReasons[key]) || '';
+        const eligible =
+          (mode === 'ALL' && (st === 'missed' || st === 'inprogress')) ||
+          (mode === 'OPEN' && (st === 'missed' || st === 'inprogress')) ||
+          (rc === mode && (st === 'missed' || st === 'inprogress'));
+        if (!eligible) return;
+        const prefix = rc ? '[' + rc + '] ' : (st === 'missed' ? '[MISSED] ' : '[CARRYOVER] ');
+        const name = t.name.startsWith('[') ? t.name : prefix + t.name;
+        if (!tasksState[a.id].some(x => x.name === name)) {
+          tasksState[a.id].push({ name, adhoc: true });
+          added++;
+        }
+      });
+    });
+    scheduleSessionSave();
+    showToast(added ? '↳ Carried over ' + added + ' filtered task(s)' : 'No matching Missed/In-Progress tasks to carry over');
+  };
+
+  bar.append('Filter: ', sel, carryBtn);
+  summary.insertAdjacentElement('afterend', bar);
+})();
 }
 
 function setCompliance(key, value){
@@ -5130,7 +5209,8 @@ if (sess && sess.date === _todayIst) {
         // Restore task state (includes adhoc) + AUTO-MERGE new scheduled tasks
         if(sess.tasksState) {
           tasksState=sess.tasksState;
-
+if (sess.complianceReasons) complianceReasons = sess.complianceReasons;
+if (sess.complianceRemarks) complianceRemarks = sess.complianceRemarks;
           // AUTO-MERGE: Detect and add any NEW scheduled tasks from Job Master
           const todayTasks=getTodaysTasks(tasksRaw);
           let newTasksAdded=0;
