@@ -1335,7 +1335,61 @@ body.hide-rk-card .rpt-nums {
 .p3-btn.pdf-drive { background: #7c3aed; }
 .p3-btn.ocr { background: #0d9488; }
 .p3-btn.appsheet { background: #ea580c; color: #131921; }
+/* ===== MOBILE HEADER OVERFLOW CLEANUP ===== */
+.more-menu-wrap { position: relative; display: none; }
+.more-menu-btn {
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #485769;
+  background: var(--amz-light);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.more-menu-popover {
+  display: none;
+  position: fixed;
+  top: 52px;
+  right: 10px;
+  z-index: 300;
+  min-width: 210px;
+  max-height: 72vh;
+  overflow-y: auto;
+  background: var(--amz-mid);
+  border: 1px solid #485769;
+  border-radius: 8px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45);
+  flex-direction: column;
+  gap: 4px;
+}
+.more-menu-popover.show { display: flex; }
+.more-menu-popover .topnav-btn {
+  width: 100%;
+  text-align: left;
+  margin: 0;
+  padding: 9px 12px !important;
+  font-size: 12.5px !important;
+}
 
+@media (max-width: 768px) {
+  body { padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important; }
+  .topbar { padding: 6px 8px; gap: 5px; }
+  .topbar-row1 { flex-wrap: nowrap; overflow: hidden; gap: 5px; }
+  .topbar-row1 .topbar-r { display: none; }
+  .topbar-row1 .topnav { display: none !important; }
+  .more-menu-wrap { display: inline-flex; margin-left: auto; flex-shrink: 0; }
+  .topbar-row2 { gap: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .topbar-row2::-webkit-scrollbar { display: none; }
+  .topbar-row2 .stepper { flex: 0 0 auto; flex-wrap: nowrap; }
+  .topbar-row2 .step-item { flex: 0 0 auto; padding: 6px 9px !important; font-size: 11.5px !important; }
+  .topbar-row2 .topnav { flex: 0 0 auto; margin-left: 4px; }
+  .topbar-row2 .topnav-btn { padding: 6px 10px !important; font-size: 11.5px !important; white-space: nowrap; }
+  .s3 .deploy-tbl { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ptray { bottom: calc(54px + env(safe-area-inset-bottom)); }
+}
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1368,6 +1422,10 @@ body.hide-rk-card .rpt-nums {
       <button class="topnav-btn back" onclick="window.open('https://script.google.com/macros/s/AKfycbx-As7F_5rz41aXrFgcEjsrt-z9sGsIBtC4ALrRQMhES0zDE8-DOH9zIbyPoZDIm7U5/exec','_blank')" title="Open BF-5 Equipment QR Portal">📱 QR Portal</button>
       <button class="topnav-btn back" onclick="window.open('/admin.html','_blank')" title="Manage job schedule master">⚙ Admin</button>
     </div>
+    <div class="more-menu-wrap" id="moreMenuWrap">
+  <button type="button" class="more-menu-btn" id="moreMenuBtn" onclick="toggleMoreMenu(event)">⋯ More</button>
+  <div class="more-menu-popover" id="moreMenuPopover"></div>
+</div>
   </div>
   <div class="topbar-row2">
     <div class="stepper">
@@ -8052,6 +8110,75 @@ async function handleLogbookOcrFile(ev) {
       savePdfBtn.insertAdjacentElement('afterend', b);
     }
   });
+})();
+</script>
+<script>
+(function () {
+  var SECONDARY_LABELS = [
+    'Analytics', 'Aliases', 'Cloud', 'Backup', 'Restore', 'QR Portal', 'Admin'
+  ];
+
+  function populateMoreMenu_() {
+    var pop = document.getElementById('moreMenuPopover');
+    var srcNav = document.querySelector('.topbar-row1 .topnav');
+    if (!pop || !srcNav) return;
+
+    pop.innerHTML = '';
+    var btns = Array.prototype.slice.call(srcNav.querySelectorAll('button.topnav-btn'));
+    btns.forEach(function (btn) {
+      var txt = (btn.textContent || '').trim();
+      var isSecondary = SECONDARY_LABELS.some(function (k) { return txt.indexOf(k) !== -1; });
+      if (!isSecondary) return;
+      var clone = document.createElement('button');
+      clone.type = 'button';
+      clone.className = 'topnav-btn back';
+      clone.textContent = txt;
+      clone.onclick = function (e) {
+        e.stopPropagation();
+        closeMoreMenu();
+        btn.click();
+      };
+      pop.appendChild(clone);
+    });
+
+    // Also include the date picker / backfill controls on narrow screens
+    var dateBox = document.querySelector('.topbar-row1 > div[style*="border-radius:4px"]');
+    if (dateBox && !pop.querySelector('.mm-date-row')) {
+      var wrap = document.createElement('div');
+      wrap.className = 'mm-date-row';
+      wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;margin-top:4px;border-top:1px solid #485769;';
+      ['btn-today', 'btn-tomorrow', 'backfillToggleBtn'].forEach(function (id) {
+        var orig = document.getElementById(id);
+        if (!orig) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'topnav-btn back';
+        b.style.cssText = 'flex:1;padding:6px 8px !important;font-size:11px !important;';
+        b.textContent = orig.textContent;
+        b.onclick = function (e) { e.stopPropagation(); closeMoreMenu(); orig.click(); };
+        wrap.appendChild(b);
+      });
+      pop.appendChild(wrap);
+    }
+  }
+
+  window.toggleMoreMenu = function (e) {
+    if (e) e.stopPropagation();
+    populateMoreMenu_();
+    var pop = document.getElementById('moreMenuPopover');
+    if (pop) pop.classList.toggle('show');
+  };
+
+  window.closeMoreMenu = function () {
+    var pop = document.getElementById('moreMenuPopover');
+    if (pop) pop.classList.remove('show');
+  };
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#moreMenuWrap')) closeMoreMenu();
+  });
+
+  document.addEventListener('DOMContentLoaded', populateMoreMenu_);
 })();
 </script>
 </body>
