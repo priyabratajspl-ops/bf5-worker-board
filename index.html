@@ -7909,6 +7909,25 @@ async function handleLogbookOcrFile(ev) {
 </script>
 <script>
 (function () {
+  function computeContractorStats_() {
+    const rk = { s: 0, ss: 0, u: 0, t: 0 };
+    const pt = { s: 0, ss: 0, u: 0, t: 0 };
+    if (!Array.isArray(allW)) return { rk, pt };
+    allW.forEach(w => {
+      if (!w || !w.name || (att && att[w.name] === false)) return;
+      const key = String(w.name).trim().toUpperCase();
+      const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP[key] : null;
+      const sk = rec ? rec.skill : (w.type === 'skilled' ? 'SKILLED' : 'UNSKILLED');
+      const ct = rec ? String(rec.contractor || '').toUpperCase() : '';
+      const tgt = ct.indexOf('RK') !== -1 ? rk : (ct.indexOf('PTECH') !== -1 ? pt : null);
+      if (!tgt) return;
+      if (sk === 'SKILLED') { tgt.s++; tgt.t++; }
+      else if (sk === 'SEMISKILLED' || sk === 'SEMI SKILLED') { tgt.ss++; tgt.t++; }
+      else if (sk === 'UNSKILLED') { tgt.u++; tgt.t++; }
+    });
+    return { rk, pt };
+  }
+
   function buildReportPayload_(dateStr) {
     const built = (typeof buildWorkerTasksRecord === 'function')
       ? buildWorkerTasksRecord()
@@ -7918,14 +7937,42 @@ async function handleLogbookOcrFile(ev) {
     const total = Array.isArray(allW) ? allW.length : 0;
     const deployedList = [];
     const areaRemarksMap = {};
+    const rspSupervisors = {};
+    const contractSupervisors = {};
+    const qrTags = {};
     const complianceList = [];
 
     areas.forEach(a => {
       if (areaRemarks && areaRemarks[a.id]) areaRemarksMap[a.area] = areaRemarks[a.id];
+
+      if (Array.isArray(workersRaw)) {
+        const rsps = workersRaw
+          .filter(w => w.role === 'RSP Supervisor' && typeof rspInGroup === 'function' && rspInGroup(w, a.id) && att[w.name] !== false)
+          .map(w => '✓ ' + w.name + (rspOverrides && rspOverrides[w.name] !== undefined ? ' 📍' : ''));
+        if (rsps.length) rspSupervisors[a.area] = rsps.join(', ');
+
+        const ctrs = workersRaw
+          .filter(w => w.role === 'Contract Supervisor' && typeof getContractGroupIds === 'function' && (getContractGroupIds(w) || []).includes(a.id) && att[w.name] !== false)
+          .map(w => '✓ ' + w.name + (contractOverrides && contractOverrides[w.name] !== undefined ? ' 📍' : ''));
+        if (ctrs.length) contractSupervisors[a.area] = ctrs.join(', ');
+      }
+
+      const areaTasksArr = (tasksState && tasksState[a.id]) || [];
+      if (typeof matchQrDeepLinks_ === 'function') {
+        const seen = {};
+        const tags = [];
+        matchQrDeepLinks_('', a.area).forEach(l => { if (!seen[l.label]) { seen[l.label] = true; tags.push(l.label); } });
+        areaTasksArr.forEach(t => {
+          matchQrDeepLinks_(t.name, a.area).forEach(l => { if (!seen[l.label]) { seen[l.label] = true; tags.push(l.label); } });
+        });
+        if (tags.length) qrTags[a.area] = tags.slice(0, 4).join(', ');
+      }
+
       (extraWorkers && extraWorkers[a.id] || []).forEach(ew => {
         deployedList.push({ worker: ew.name, area: a.area, source: ew.source || 'Deployed' });
       });
-      (tasksState && tasksState[a.id] || []).forEach((t, i) => {
+
+      areaTasksArr.forEach((t, i) => {
         const key = a.id + '-' + i;
         complianceList.push({
           area: a.area,
@@ -7938,12 +7985,19 @@ async function handleLogbookOcrFile(ev) {
       });
     });
 
+    const stats = computeContractorStats_();
+
     return {
       date: dateStr,
       counts: { present: present, absent: total - present, deployed: deployedList.length, total: total },
+      rkStats: stats.rk,
+      ptechStats: stats.pt,
       redeployments: deployedList,
       workerGroups: built.workerGroups || [],
       areaTasks: built.areaTasks || [],
+      rspSupervisors: rspSupervisors,
+      contractSupervisors: contractSupervisors,
+      qrTags: qrTags,
       areaRemarks: areaRemarksMap,
       compliance: complianceList
     };
