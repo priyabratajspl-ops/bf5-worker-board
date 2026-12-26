@@ -1444,7 +1444,10 @@ body.hide-rk-card .rpt-nums {
   }
   .att-tab-icon { margin-right: 2px !important; font-size: 12px !important; }
 }
-/* line 1393: </style> */
+.topbar-row1 > div[style*="border-radius:4px"] { display: none !important; }
+.topbar-row1 { overflow: visible !important; }
+.more-menu-wrap { display: inline-flex !important; margin-left: auto !important; flex-shrink: 0; }
+.att-tab { font-size: 10.5px !important; letter-spacing: -0.2px; } 
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -5337,7 +5340,11 @@ function pullPendingToTomorrow() {
 }
 
 function updatePlanBanner() {
-  const todayStr = new Date().toISOString().slice(0,10);
+  const now = new Date();
+  const todayStr =
+    now.getFullYear() + '-' +
+    String(now.getMonth() + 1).padStart(2, '0') + '-' +
+    String(now.getDate()).padStart(2, '0');
   const curStr = getPlanDateStr();
   const banner = document.getElementById('planBanner');
   if (!banner) return;
