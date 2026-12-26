@@ -1390,6 +1390,61 @@ body.hide-rk-card .rpt-nums {
   .s3 .deploy-tbl { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .ptray { bottom: calc(54px + env(safe-area-inset-bottom)); }
 }
+/* line 1392: } (closes the existing @media (max-width: 768px)) */
+@media (max-width: 768px) {
+  .topbar-row1 {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 4px !important;
+    padding-bottom: 2px;
+  }
+  .topbar-row1 > span:first-child {
+    font-size: 10.5px !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0;
+  }
+  .topbar-row1 > div[style*="border-radius:4px"] {
+    flex: 0 0 auto;
+    gap: 2px !important;
+    padding: 2px 4px !important;
+  }
+  #plan-date-input { width: 92px !important; font-size: 9.5px !important; }
+  #backfillToggleBtn { display: none !important; }
+  .more-menu-wrap { display: inline-flex !important; margin-left: auto !important; flex-shrink: 0; }
+
+  .att-actions {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 8px 10px !important;
+  }
+  .att-grp {
+    flex-wrap: wrap !important;
+    border-right: none !important;
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+    gap: 5px !important;
+  }
+  .att-grp .ac { flex: 1 1 auto; padding: 6px 8px !important; font-size: 11px !important; }
+
+  .att-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px !important;
+    padding: 0 !important;
+  }
+  .att-tab {
+    padding: 8px 4px !important;
+    font-size: 11px !important;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .att-tab-icon { margin-right: 2px !important; font-size: 12px !important; }
+}
+/* line 1393: </style> */
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
