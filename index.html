@@ -1510,6 +1510,13 @@ body.viewer-mode .p1-btn.md-grp {
 body.viewer-mode .wr {
   cursor: default !important;
 }
+#tnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -7994,16 +8001,26 @@ async function handleLogbookOcrFile(ev) {
     };
   }
   function ensureBadge() {
-    var el = document.getElementById('bf5SyncBadge');
-    if (!el) {
-      el = document.createElement('span');
-      el.id = 'bf5SyncBadge';
-      el.style.cssText = 'font-size:10px;font-weight:700;padding:4px 8px;border-radius:4px;background:#334155;color:#e2e8f0;margin-left:6px;cursor:pointer;';
-      el.title = 'Click to pull latest session from Google Drive';
-      el.onclick = function () { pull(true); };
-      var r1 = document.querySelector('.topbar-row1');
-      if (r1) r1.appendChild(el);
-    }
+  var el = document.getElementById('bf5SyncBadge');
+  if (!el) {
+    el = document.createElement('span');
+    el.id = 'bf5SyncBadge';
+    el.title = 'Click to pull latest session from Google Drive';
+    el.onclick = function () { pull(true); };
+  }
+  el.style.cssText =
+    'font-size:10.5px;font-weight:700;padding:6px 10px;border-radius:4px;' +
+    'background:#334155;color:#e2e8f0;cursor:pointer;white-space:nowrap;flex-shrink:0;';
+
+  var tnav = document.getElementById('tnav');
+  var nextBtn = document.getElementById('tn-next');
+  if (tnav && nextBtn && el.parentNode !== tnav) {
+    tnav.insertBefore(el, nextBtn);
+  } else if (!el.parentNode) {
+    var r1 = document.querySelector('.topbar-row1');
+    if (r1) r1.appendChild(el);
+  }
+  return el;
     return el;
   }
   function setBadge(txt, bg, fg) {
