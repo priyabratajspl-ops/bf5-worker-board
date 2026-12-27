@@ -1467,6 +1467,49 @@ body.hide-rk-card .rpt-nums {
 }
 .ocr-row input, .ocr-row select { width: 100%; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 5px; }
 @media (max-width: 640px) { .ocr-row { grid-template-columns: 1fr; } }
+/* ===== ROLE-BASED VIEW LOCK (VIEWER vs EDIT MODE) ===== */
+.role-lock-btn {
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid #485769;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-left: 6px;
+}
+.role-lock-btn.is-viewer {
+  background: #334155;
+  color: #fde68a;
+  border-color: #f59e0b;
+}
+.role-lock-btn.is-edit {
+  background: #14532d;
+  color: #bbf7d0;
+  border-color: #22c55e;
+}
+body.viewer-mode .bw[draggable],
+body.viewer-mode .pc[draggable] {
+  cursor: default !important;
+  animation: none !important;
+}
+body.viewer-mode .att-actions,
+body.viewer-mode .fbtn,
+body.viewer-mode .add-area-btn,
+body.viewer-mode .task-btns,
+body.viewer-mode .tp-actions,
+body.viewer-mode .comp-toggle,
+body.viewer-mode .comp-reason-select,
+body.viewer-mode .comp-remark-btn,
+body.viewer-mode #ocr-open-btn,
+body.viewer-mode .p1-btn.md-sup,
+body.viewer-mode .p1-btn.md-grp {
+  opacity: 0.45 !important;
+  pointer-events: none !important;
+}
+body.viewer-mode .wr {
+  cursor: default !important;
+}
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -8456,6 +8499,106 @@ function applyOcrReviewedItems() {
     <div id="ocrReviewRows" class="ocr-rows"></div>
   </div>
 </div>
+<script>
+/* ===== ROLE-BASED VIEW LOCK (VIEWER vs SHIFT INCHARGE EDIT MODE) ===== */
+(function () {
+  var isEditMode = sessionStorage.getItem('bf5_edit_mode') === '1';
+
+  function getActivePin_() {
+    return (localStorage.getItem('bf5_cloud_pin') || '2623').trim();
+  }
+
+  function ensureLockButton_() {
+    var btn = document.getElementById('roleLockBtn');
+    if (btn) return btn;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'roleLockBtn';
+    btn.className = 'role-lock-btn';
+    btn.onclick = window.toggleRoleLockMode;
+    var row1 = document.querySelector('.topbar-row1');
+    if (row1) {
+      var badge = document.getElementById('bf5SyncBadge');
+      if (badge) row1.insertBefore(btn, badge);
+      else row1.appendChild(btn);
+    }
+    return btn;
+  }
+
+  function syncRoleLockUI_() {
+    document.body.classList.toggle('viewer-mode', !isEditMode);
+    var btn = ensureLockButton_();
+    if (!btn) return;
+    if (isEditMode) {
+      btn.className = 'role-lock-btn is-edit';
+      btn.textContent = '🔓 Shift Incharge (Edit)';
+      btn.title = 'Click to lock back into Read-Only Viewer Mode';
+    } else {
+      btn.className = 'role-lock-btn is-viewer';
+      btn.textContent = '🔒 Viewer Mode';
+      btn.title = 'Read-only mode. Click and enter PIN to unlock edits';
+    }
+  }
+
+  function guardEdit_() {
+    if (isEditMode) return true;
+    if (typeof showToast === 'function') showToast('🔒 Read-Only Viewer Mode — click 🔒 Viewer Mode to unlock');
+    return false;
+  }
+
+  window.toggleRoleLockMode = function () {
+    if (isEditMode) {
+      isEditMode = false;
+      sessionStorage.setItem('bf5_edit_mode', '0');
+      syncRoleLockUI_();
+      if (typeof showToast === 'function') showToast('🔒 Locked to Read-Only Viewer Mode');
+      return;
+    }
+    var entered = prompt('Enter Shift Incharge PIN to unlock Edit Mode:');
+    if (entered === null) return;
+    if (entered.trim() === getActivePin_()) {
+      isEditMode = true;
+      sessionStorage.setItem('bf5_edit_mode', '1');
+      syncRoleLockUI_();
+      if (typeof showToast === 'function') showToast('🔓 Edit Mode unlocked');
+    } else {
+      alert('Incorrect PIN. Staying in Read-Only Viewer Mode.');
+    }
+  };
+
+  // Block drag-and-drop and click-to-edit mutations while in Viewer Mode
+  ['dragstart', 'drop'].forEach(function (evName) {
+    document.addEventListener(evName, function (e) {
+      if (!isEditMode) {
+        e.preventDefault();
+        e.stopPropagation();
+        guardEdit_();
+      }
+    }, true);
+  });
+
+  // Guard core mutation functions (leaving filters, search, QR links & Print/PDF unlocked)
+  [
+    'tapS', 'tapU', 'tapRSP', 'tAtt', 'mAll', 'toggleF',
+    'removeFromArea', 'removeDeployed', 'dropToPool',
+    'editRemark', 'saveRemark',
+    'addTask', 'submitAddTask', 'removeTask', 'submitRemoveTask',
+    'setCompliance', 'markAllComplied', 'markAreaComplied',
+    'editComplianceRemark', 'setComplianceReason',
+    'submitAddPerson', 'submitRemovePerson', 'submitAddRSP', 'submitRemoveRSP',
+    'submitAddContract', 'submitRemoveContract', 'submitEditContract'
+  ].forEach(function (fnName) {
+    if (typeof window[fnName] !== 'function') return;
+    var orig = window[fnName];
+    window[fnName] = function () {
+      if (!guardEdit_()) return;
+      return orig.apply(this, arguments);
+    };
+  });
+
+  document.addEventListener('DOMContentLoaded', syncRoleLockUI_);
+})();
+</script>
 </body>
 </html>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
