@@ -1467,74 +1467,6 @@ body.hide-rk-card .rpt-nums {
 }
 .ocr-row input, .ocr-row select { width: 100%; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 5px; }
 @media (max-width: 640px) { .ocr-row { grid-template-columns: 1fr; } }
-/* ===== ROLE-BASED VIEW LOCK (VIEWER vs EDIT MODE) ===== */
-.role-lock-btn {
-  padding: 5px 10px;
-  border-radius: 4px;
-  border: 1px solid #485769;
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  margin-left: 6px;
-}
-.role-lock-btn.is-viewer {
-  background: #334155;
-  color: #fde68a;
-  border-color: #f59e0b;
-}
-.role-lock-btn.is-edit {
-  background: #14532d;
-  color: #bbf7d0;
-  border-color: #22c55e;
-}
-body.viewer-mode .bw[draggable],
-body.viewer-mode .pc[draggable] {
-  cursor: default !important;
-  animation: none !important;
-}
-body.viewer-mode .att-actions,
-body.viewer-mode .fbtn,
-body.viewer-mode .add-area-btn,
-body.viewer-mode .task-btns,
-body.viewer-mode .tp-actions,
-body.viewer-mode .comp-toggle,
-body.viewer-mode .comp-reason-select,
-body.viewer-mode .comp-remark-btn,
-body.viewer-mode #ocr-open-btn,
-body.viewer-mode .p1-btn.md-sup,
-body.viewer-mode .p1-btn.md-grp {
-  opacity: 0.45 !important;
-  pointer-events: none !important;
-}
-body.viewer-mode .wr {
-  cursor: default !important;
-}
-#tnav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.ocr-row {
-  display: grid;
-  grid-template-columns: 165px 1fr 125px 72px;
-  gap: 8px;
-  align-items: center;
-  padding: 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #f8fafc;
-}
-.ocr-row select.ocr-status {
-  font-weight: 700;
-}
-@media (max-width: 640px) {
-  .ocr-row {
-    grid-template-columns: 1fr;
-  }
-}
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -8019,26 +7951,16 @@ async function handleLogbookOcrFile(ev) {
     };
   }
   function ensureBadge() {
-  var el = document.getElementById('bf5SyncBadge');
-  if (!el) {
-    el = document.createElement('span');
-    el.id = 'bf5SyncBadge';
-    el.title = 'Click to pull latest session from Google Drive';
-    el.onclick = function () { pull(true); };
-  }
-  el.style.cssText =
-    'font-size:10.5px;font-weight:700;padding:6px 10px;border-radius:4px;' +
-    'background:#334155;color:#e2e8f0;cursor:pointer;white-space:nowrap;flex-shrink:0;';
-
-  var tnav = document.getElementById('tnav');
-  var nextBtn = document.getElementById('tn-next');
-  if (tnav && nextBtn && el.parentNode !== tnav) {
-    tnav.insertBefore(el, nextBtn);
-  } else if (!el.parentNode) {
-    var r1 = document.querySelector('.topbar-row1');
-    if (r1) r1.appendChild(el);
-  }
-  return el;
+    var el = document.getElementById('bf5SyncBadge');
+    if (!el) {
+      el = document.createElement('span');
+      el.id = 'bf5SyncBadge';
+      el.style.cssText = 'font-size:10px;font-weight:700;padding:4px 8px;border-radius:4px;background:#334155;color:#e2e8f0;margin-left:6px;cursor:pointer;';
+      el.title = 'Click to pull latest session from Google Drive';
+      el.onclick = function () { pull(true); };
+      var r1 = document.querySelector('.topbar-row1');
+      if (r1) r1.appendChild(el);
+    }
     return el;
   }
   function setBadge(txt, bg, fg) {
@@ -8386,6 +8308,61 @@ async function handleLogbookOcrFile(ev) {
 </script>
 <script>
 (function () {
+  var SECONDARY_LABELS = [
+    'Analytics', 'Aliases', 'Cloud', 'Backup', 'Restore', 'QR Portal', 'Admin'
+  ];
+
+  function populateMoreMenu_() {
+    var pop = document.getElementById('moreMenuPopover');
+    var srcNav = document.querySelector('.topbar-row1 .topnav');
+    if (!pop || !srcNav) return;
+
+    pop.innerHTML = '';
+    var btns = Array.prototype.slice.call(srcNav.querySelectorAll('button.topnav-btn'));
+    btns.forEach(function (btn) {
+      var txt = (btn.textContent || '').trim();
+      var isSecondary = SECONDARY_LABELS.some(function (k) { return txt.indexOf(k) !== -1; });
+      if (!isSecondary) return;
+      var clone = document.createElement('button');
+      clone.type = 'button';
+      clone.className = 'topnav-btn back';
+      clone.textContent = txt;
+      clone.onclick = function (e) {
+        e.stopPropagation();
+        closeMoreMenu();
+        btn.click();
+      };
+      pop.appendChild(clone);
+    });
+
+    // Also include the date picker / backfill controls on narrow screens
+    var dateBox = document.querySelector('.topbar-row1 > div[style*="border-radius:4px"]');
+    if (dateBox && !pop.querySelector('.mm-date-row')) {
+      var wrap = document.createElement('div');
+      wrap.className = 'mm-date-row';
+      wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;margin-top:4px;border-top:1px solid #485769;';
+      ['btn-today', 'btn-tomorrow', 'backfillToggleBtn'].forEach(function (id) {
+        var orig = document.getElementById(id);
+        if (!orig) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'topnav-btn back';
+        b.style.cssText = 'flex:1;padding:6px 8px !important;font-size:11px !important;';
+        b.textContent = orig.textContent;
+        b.onclick = function (e) { e.stopPropagation(); closeMoreMenu(); orig.click(); };
+        wrap.appendChild(b);
+      });
+      pop.appendChild(wrap);
+    }
+  }
+
+  window.toggleMoreMenu = function (e) {
+    if (e) e.stopPropagation();
+    populateMoreMenu_();
+    var pop = document.getElementById('moreMenuPopover');
+    if (pop) pop.classList.toggle('show');
+  };
+
   window.closeMoreMenu = function () {
     var pop = document.getElementById('moreMenuPopover');
     if (pop) pop.classList.remove('show');
@@ -8395,238 +8372,74 @@ async function handleLogbookOcrFile(ev) {
     if (!e.target.closest('#moreMenuWrap')) closeMoreMenu();
   });
 
-  document.addEventListener('DOMContentLoaded', function () {
-    if (typeof populateMoreMenu_ === 'function') populateMoreMenu_();
+  document.addEventListener('DOMContentLoaded', populateMoreMenu_);
+})();
+function openOcrReviewModal(initialText) {
+  const modal = document.getElementById('ocrReviewModal');
+  const ta = document.getElementById('ocrRawInput');
+  if (!modal || !ta) return;
+  if (typeof initialText === 'string') ta.value = initialText;
+  modal.classList.add('open');
+  if (ta.value.trim()) parseOcrTextToRows();
+}
+
+function closeOcrReviewModal() {
+  const modal = document.getElementById('ocrReviewModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function parseOcrTextToRows() {
+  const ta = document.getElementById('ocrRawInput');
+  const host = document.getElementById('ocrReviewRows');
+  if (!ta || !host) return;
+  const areas = typeof getAllAreas === 'function' ? getAllAreas() : [];
+  const opts = areas.map(a => `<option value="${a.id}">${a.area}</option>`).join('');
+  const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+  host.innerHTML = lines.map((line, i) => `
+    <div class="ocr-row" data-idx="${i}">
+      <select class="ocr-area">${opts}</select>
+      <input type="text" class="ocr-text" value="${line.replace(/"/g, '&quot;')}">
+      <label style="display:flex;gap:6px;align-items:center;font-weight:600;">
+        <input type="checkbox" class="ocr-keep" checked> Add
+      </label>
+    </div>
+  `).join('');
+}
+
+function applyOcrReviewedItems() {
+  const host = document.getElementById('ocrReviewRows');
+  if (!host) return;
+  let added = 0;
+  host.querySelectorAll('.ocr-row').forEach(row => {
+    if (!row.querySelector('.ocr-keep')?.checked) return;
+    const areaId = row.querySelector('.ocr-area')?.value;
+    const text = (row.querySelector('.ocr-text')?.value || '').trim();
+    if (!areaId || !text) return;
+    if (!Array.isArray(tasksState[areaId])) tasksState[areaId] = [];
+    if (!tasksState[areaId].some(t => t.name === text)) {
+      tasksState[areaId].push({ name: text, adhoc: true, source: 'ocr' });
+      added++;
+    }
   });
+  if (typeof renderTasks === 'function') renderTasks();
+  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+  if (typeof showToast === 'function') showToast(added ? `📷 Added ${added} OCR task(s)` : 'No new OCR tasks applied');
+  closeOcrReviewModal();
+}
+
+(function mountOcrLauncher_() {
+  if (document.getElementById('ocr-open-btn')) return;
+  const target = document.getElementById('comp-reason-bar') || document.querySelector('.topbar');
+  if (!target) return;
+  const btn = document.createElement('button');
+  btn.id = 'ocr-open-btn';
+  btn.type = 'button';
+  btn.className = 'bf';
+  btn.textContent = '📷 OCR Review';
+  btn.onclick = () => openOcrReviewModal();
+  target.appendChild(btn);
 })();
-
-(function () {
-  function normAreaKey_(s) {
-    return String(s || '')
-      .toUpperCase()
-      .replace(/&/g, 'AND')
-      .replace(/[^A-Z0-9]+/g, ' ')
-      .trim();
-  }
-
-  function matchAreaIdFromOcr_(areaHint) {
-    var areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
-    if (!areas.length) return '';
-    var target = normAreaKey_(areaHint);
-    if (!target) return String(areas[0].id);
-
-    for (var i = 0; i < areas.length; i++) {
-      if (normAreaKey_(areas[i].area) === target) return String(areas[i].id);
-    }
-    for (var j = 0; j < areas.length; j++) {
-      var cand = normAreaKey_(areas[j].area);
-      if (cand.indexOf(target) !== -1 || target.indexOf(cand) !== -1) return String(areas[j].id);
-    }
-    var tokens = target.split(' ').filter(function (t) { return t.length >= 3 && t !== 'GROUP'; });
-    var bestId = '';
-    var bestScore = 0;
-    areas.forEach(function (a) {
-      var cand = normAreaKey_(a.area);
-      var score = 0;
-      tokens.forEach(function (tok) { if (cand.indexOf(tok) !== -1) score++; });
-      if (score > bestScore) { bestScore = score; bestId = String(a.id); }
-    });
-    return bestId || String(areas[0].id);
-  }
-
-  function normalizeOcrStatus_(st) {
-    var s = String(st || '').toLowerCase().trim();
-    if (s === 'complied' || s === 'done' || s === 'completed' || s === 'ok') return 'complied';
-    if (s === 'inprogress' || s === 'in_progress' || s === 'in progress' || s === 'pending') return 'inprogress';
-    if (s === 'missed' || s === 'not complied' || s === 'failed') return 'missed';
-    return '';
-  }
-
-  function renderOcrReviewRows_(items) {
-    var host = document.getElementById('ocrReviewRows');
-    if (!host) return;
-    var areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
-
-    host.innerHTML = (items || []).map(function (it, i) {
-      var selectedId = it.areaId ? String(it.areaId) : matchAreaIdFromOcr_(it.area || '');
-      var st = normalizeOcrStatus_(it.status);
-      var opts = areas.map(function (a) {
-        var sel = String(a.id) === selectedId ? ' selected' : '';
-        return '<option value="' + a.id + '"' + sel + '>' + a.area + '</option>';
-      }).join('');
-      var safeTask = String(it.task || '').replace(/"/g, '&quot;');
-
-      return (
-        '<div class="ocr-row" data-idx="' + i + '">' +
-          '<select class="ocr-area">' + opts + '</select>' +
-          '<input type="text" class="ocr-text" value="' + safeTask + '">' +
-          '<select class="ocr-status">' +
-            '<option value=""' + (st === '' ? ' selected' : '') + '>No Status</option>' +
-            '<option value="complied"' + (st === 'complied' ? ' selected' : '') + '>Complied</option>' +
-            '<option value="inprogress"' + (st === 'inprogress' ? ' selected' : '') + '>In Progress</option>' +
-            '<option value="missed"' + (st === 'missed' ? ' selected' : '') + '>Missed</option>' +
-          '</select>' +
-          '<label style="display:flex;gap:5px;align-items:center;font-weight:600;white-space:nowrap;">' +
-            '<input type="checkbox" class="ocr-keep" checked> Apply' +
-          '</label>' +
-        '</div>'
-      );
-    }).join('');
-  }
-
-  window.openOcrReviewModal = function (initialData) {
-    var modal = document.getElementById('ocrReviewModal');
-    var ta = document.getElementById('ocrRawInput');
-    if (!modal) return;
-    modal.classList.add('open');
-
-    if (Array.isArray(initialData)) {
-      if (ta) {
-        ta.value = initialData.map(function (x) {
-          return (x.area ? x.area + ': ' : '') + (x.task || '') + (x.status ? ' [' + x.status + ']' : '');
-        }).join('\n');
-      }
-      renderOcrReviewRows_(initialData);
-      return;
-    }
-    if (typeof initialData === 'string' && ta) {
-      ta.value = initialData;
-    }
-    if (ta && ta.value.trim()) {
-      parseOcrTextToRows();
-    }
-  };
-
-  window.parseOcrTextToRows = function () {
-    var ta = document.getElementById('ocrRawInput');
-    if (!ta) return;
-    var lines = ta.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
-    var parsed = lines.map(function (line) {
-      var stMatch = line.match(/\[(complied|inprogress|missed)\]\s*$/i);
-      var status = stMatch ? normalizeOcrStatus_(stMatch[1]) : '';
-      var clean = stMatch ? line.slice(0, stMatch.index).trim() : line;
-      var area = '';
-      var task = clean;
-      var colonIdx = clean.indexOf(':');
-      if (colonIdx > 0 && colonIdx < 36) {
-        area = clean.slice(0, colonIdx).trim();
-        task = clean.slice(colonIdx + 1).trim();
-      }
-      return { area: area, areaId: matchAreaIdFromOcr_(area), task: task, status: status };
-    });
-    renderOcrReviewRows_(parsed);
-  };
-
-  window.applyOcrReviewedItems = function () {
-    if (document.body.classList.contains('viewer-mode')) {
-      if (typeof showToast === 'function') showToast('Switch to Shift Incharge (Edit) to apply OCR');
-      return;
-    }
-    var host = document.getElementById('ocrReviewRows');
-    if (!host) return;
-    var tasksAdded = 0;
-    var compUpdated = 0;
-
-    host.querySelectorAll('.ocr-row').forEach(function (row) {
-      if (!row.querySelector('.ocr-keep')?.checked) return;
-      var areaId = parseInt(row.querySelector('.ocr-area')?.value, 10);
-      var text = (row.querySelector('.ocr-text')?.value || '').trim();
-      var status = normalizeOcrStatus_(row.querySelector('.ocr-status')?.value);
-      if (!areaId || !text) return;
-
-      if (!Array.isArray(tasksState[areaId])) tasksState[areaId] = [];
-      var idx = tasksState[areaId].findIndex(function (t) {
-        return String(t.name || '').trim().toLowerCase() === text.toLowerCase();
-      });
-      if (idx === -1) {
-        tasksState[areaId].push({ name: text, adhoc: true, source: 'ocr' });
-        idx = tasksState[areaId].length - 1;
-        tasksAdded++;
-      }
-      if (status) {
-        complianceState[areaId + '-' + idx] = status;
-        compUpdated++;
-      }
-    });
-
-    if (typeof renderTasks === 'function') renderTasks();
-    if (typeof renderCompliance === 'function') renderCompliance();
-    if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
-    if (typeof showToast === 'function') {
-      showToast('OCR applied: +' + tasksAdded + ' task(s), ' + compUpdated + ' compliance status(es)');
-    }
-    if (typeof closeOcrReviewModal === 'function') closeOcrReviewModal();
-  };
-
-  window.handleLogbookOcrFile = async function (ev) {
-    var file = ev && ev.target && ev.target.files && ev.target.files[0];
-    if (!file) return;
-    var key = localStorage.getItem('bf5_gemini_key') || '';
-    if (!key) {
-      alert('Add your Gemini API Key in AppSheet Sync first to run photo OCR.');
-      return;
-    }
-    if (typeof showToast === 'function') showToast('Scanning logbook photo with Gemini...');
-
-    var reader = new FileReader();
-    reader.onload = async function () {
-      var b64 = String(reader.result || '').split(',')[1] || '';
-      try {
-        var res = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  {
-                    text: 'Extract completed/in-progress/missed electrical maintenance tasks from this BF-5 shift logbook photo. Return ONLY a JSON array of objects with keys {"area":"...","task":"...","status":"complied|inprogress|missed"}.'
-                  },
-                  { inline_data: { mime_type: file.type || 'image/jpeg', data: b64 } }
-                ]
-              }]
-            })
-          }
-        );
-        var data = await res.json();
-        var raw = (data && data.candidates && data.candidates[0] && data.candidates[0].content &&
-          data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
-        var cleaned = raw.replace(/```json|```/gi, '').trim();
-        var parsed = null;
-        try {
-          parsed = JSON.parse(cleaned);
-        } catch (e) {
-          var arrMatch = cleaned.match(/\[[\s\S]*\]/);
-          if (arrMatch) parsed = JSON.parse(arrMatch[0]);
-        }
-
-        if (Array.isArray(parsed) && parsed.length) {
-          var mapped = parsed.map(function (item) {
-            var areaName = item.area || item.zone || '';
-            return {
-              area: areaName,
-              areaId: matchAreaIdFromOcr_(areaName),
-              task: item.task || item.job || '',
-              status: normalizeOcrStatus_(item.status)
-            };
-          }).filter(function (x) { return x.task; });
-          openOcrReviewModal(mapped);
-        } else {
-          openOcrReviewModal(cleaned || raw);
-        }
-      } catch (e) {
-        alert('OCR failed: ' + e.message);
-      }
-    };
-    reader.readAsDataURL(file);
-};
-window.closeOcrReviewModal = function () {
-    var modal = document.getElementById('ocrReviewModal');
-    if (modal) modal.classList.remove('open');
-  };
-})();
-
 </script>
 <div id="ocrReviewModal" class="ocr-overlay" role="dialog" aria-modal="true" aria-labelledby="ocrModalTitle">
   <div class="ocr-modal">
@@ -8643,106 +8456,6 @@ window.closeOcrReviewModal = function () {
     <div id="ocrReviewRows" class="ocr-rows"></div>
   </div>
 </div>
-<script>
-/* ===== ROLE-BASED VIEW LOCK (VIEWER vs SHIFT INCHARGE EDIT MODE) ===== */
-(function () {
-  var isEditMode = sessionStorage.getItem('bf5_edit_mode') === '1';
-
-  function getActivePin_() {
-    return (localStorage.getItem('bf5_cloud_pin') || '2623').trim();
-  }
-
-  function ensureLockButton_() {
-    var btn = document.getElementById('roleLockBtn');
-    if (btn) return btn;
-    btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'roleLockBtn';
-    btn.className = 'role-lock-btn';
-    btn.onclick = window.toggleRoleLockMode;
-    var row1 = document.querySelector('.topbar-row1');
-    if (row1) {
-      var badge = document.getElementById('bf5SyncBadge');
-      if (badge) row1.insertBefore(btn, badge);
-      else row1.appendChild(btn);
-    }
-    return btn;
-  }
-
-  function syncRoleLockUI_() {
-    document.body.classList.toggle('viewer-mode', !isEditMode);
-    var btn = ensureLockButton_();
-    if (!btn) return;
-    if (isEditMode) {
-      btn.className = 'role-lock-btn is-edit';
-      btn.textContent = '🔓 Shift Incharge (Edit)';
-      btn.title = 'Click to lock back into Read-Only Viewer Mode';
-    } else {
-      btn.className = 'role-lock-btn is-viewer';
-      btn.textContent = '🔒 Viewer Mode';
-      btn.title = 'Read-only mode. Click and enter PIN to unlock edits';
-    }
-  }
-
-  function guardEdit_() {
-    if (isEditMode) return true;
-    if (typeof showToast === 'function') showToast('🔒 Read-Only Viewer Mode — click 🔒 Viewer Mode to unlock');
-    return false;
-  }
-
-  window.toggleRoleLockMode = function () {
-    if (isEditMode) {
-      isEditMode = false;
-      sessionStorage.setItem('bf5_edit_mode', '0');
-      syncRoleLockUI_();
-      if (typeof showToast === 'function') showToast('🔒 Locked to Read-Only Viewer Mode');
-      return;
-    }
-    var entered = prompt('Enter Shift Incharge PIN to unlock Edit Mode:');
-    if (entered === null) return;
-    if (entered.trim() === getActivePin_()) {
-      isEditMode = true;
-      sessionStorage.setItem('bf5_edit_mode', '1');
-      syncRoleLockUI_();
-      if (typeof showToast === 'function') showToast('🔓 Edit Mode unlocked');
-    } else {
-      alert('Incorrect PIN. Staying in Read-Only Viewer Mode.');
-    }
-  };
-
-  // Block drag-and-drop and click-to-edit mutations while in Viewer Mode
-  ['dragstart', 'drop'].forEach(function (evName) {
-    document.addEventListener(evName, function (e) {
-      if (!isEditMode) {
-        e.preventDefault();
-        e.stopPropagation();
-        guardEdit_();
-      }
-    }, true);
-  });
-
-  // Guard core mutation functions (leaving filters, search, QR links & Print/PDF unlocked)
-  [
-    'tapS', 'tapU', 'tapRSP', 'tAtt', 'mAll', 'toggleF',
-    'removeFromArea', 'removeDeployed', 'dropToPool',
-    'editRemark', 'saveRemark',
-    'addTask', 'submitAddTask', 'removeTask', 'submitRemoveTask',
-    'setCompliance', 'markAllComplied', 'markAreaComplied',
-    'editComplianceRemark', 'setComplianceReason',
-    'submitAddPerson', 'submitRemovePerson', 'submitAddRSP', 'submitRemoveRSP',
-    'submitAddContract', 'submitRemoveContract', 'submitEditContract'
-  ].forEach(function (fnName) {
-    if (typeof window[fnName] !== 'function') return;
-    var orig = window[fnName];
-    window[fnName] = function () {
-      if (!guardEdit_()) return;
-      return orig.apply(this, arguments);
-    };
-  });
-
-  document.addEventListener('DOMContentLoaded', syncRoleLockUI_);
-})();
-</script>
 </body>
 </html>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
