@@ -8620,9 +8620,13 @@ async function handleLogbookOcrFile(ev) {
       }
     };
     reader.readAsDataURL(file);
+};
+window.closeOcrReviewModal = function () {
+    var modal = document.getElementById('ocrReviewModal');
+    if (modal) modal.classList.remove('open');
   };
 })();
-</script>
+
 </script>
 <div id="ocrReviewModal" class="ocr-overlay" role="dialog" aria-modal="true" aria-labelledby="ocrModalTitle">
   <div class="ocr-modal">
