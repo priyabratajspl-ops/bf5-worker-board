@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BF-5 Worker Board — Admin</title>
+  <style>
+    :root { --bg:#eaeded; --card:#fff; --dark:#131921; --mid:#232f3e; --orange:#ff9900; --border:#cbd5e1; --text:#0f172a; --muted:#475569; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); padding-bottom:36px; }
+    .hdr { background:var(--mid); color:#fff; padding:12px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-bottom:3px solid var(--orange); }
+    .hdr h1 { font-size:16px; font-weight:800; color:var(--orange); }
+    .hdr-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn { padding:8px 14px; border-radius:5px; border:1px solid #485769; background:#37475a; color:#fff; font-size:12px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:5px; }
+    .btn.pri { background:var(--orange); color:var(--dark); border-color:var(--orange); }
+    .btn.ok { background:#166534; color:#fff; border-color:#15803d; }
+    .btn.warn { background:#9a3412; color:#fff; border-color:#c2410c; }
+    .wrap { max-width:980px; margin:16px auto; padding:0 12px; display:grid; gap:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+    .card h2 { font-size:14px; font-weight:800; color:var(--mid); margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid #e2e8f0; }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+    label { display:block; font-size:11px; font-weight:700; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+    input, select, textarea { width:100%; padding:9px 11px; border:1px solid #94a3b8; border-radius:5px; font-size:13px; font-family:inherit; }
+    textarea { min-height:170px; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+    .row-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+    .status { font-size:12px; font-weight:700; color:#166534; margin-top:8px; min-height:18px; }
+    .tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+    .tab { padding:6px 12px; border-radius:5px; border:1px solid var(--border); background:#f8fafc; font-size:12px; font-weight:700; cursor:pointer; }
+    .tab.active { background:var(--dark); color:var(--orange); border-color:var(--dark); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+    .kpi { background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; text-align:center; }
+    .kpi b { font-size:20px; display:block; color:var(--mid); }
+    .kpi span { font-size:11px; color:var(--muted); font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>⚙ BF-5 ELECTRICAL — JOB MASTER &amp; SYNC ADMIN</h1>
+    <div class="hdr-actions">
+      <a class="btn pri" href="./index.html">← Back to Worker Board</a>
+      <a class="btn" href="https://script.google.com/macros/s/AKfycbx-As7F_5rz41aXrFgcEjsrt-z9sGsIBtC4ALrRQMhES0zDE8-DOH9zIbyPoZDIm7U5/exec" target="_blank" rel="noopener noreferrer">📱 QR Portal</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="card">
+      <h2>Roster &amp; Storage Snapshot</h2>
+      <div class="kpis">
+        <div class="kpi"><b id="k-groups">0</b><span>Groups</span></div>
+        <div class="kpi"><b id="k-workers">0</b><span>Workers &amp; Supervisors</span></div>
+        <div class="kpi"><b id="k-tasks">0</b><span>Scheduled Task Rules</span></div>
+        <div class="kpi"><b id="k-history">0</b><span>Local History Days</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cloud Sync &amp; OCR Settings</h2>
+      <div class="grid2">
+        <div>
+          <label>Google Apps Script Web App URL</label>
+          <input type="url" id="cfg-url" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div>
+          <label>Access PIN</label>
+          <input type="text" id="cfg-pin" placeholder="2623">
+        </div>
+        <div>
+          <label>Gemini API Key (Logbook OCR)</label>
+          <input type="password" id="cfg-gemini" placeholder="AIza...">
+        </div>
+        <div>
+          <label>Drive PDF Folder Mode</label>
+          <select id="cfg-pdf-mode">
+            <option value="dated">BF5_WorkerBoard_Data / YYYY-MM-DD</option>
+            <option value="final_pdfs">BF5_WorkerBoard_Data / Final_PDFs</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn pri" onclick="saveConfig()">💾 Save Settings</button>
+        <button class="btn ok" onclick="pullFromCloud()">☁ Pull Master from Cloud</button>
+        <button class="btn" onclick="pushMasterToCloud()">⬆ Push Master to Cloud</button>
+      </div>
+      <div class="status" id="cfg-status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Master Data JSON Editor (Browser Storage)</h2>
+      <div class="tabs">
+        <button class="tab active" id="tab-groups" onclick="switchDataset('groups')">Groups</button>
+        <button class="tab" id="tab-workers" onclick="switchDataset('workers')">Workers &amp; Supervisors</button>
+        <button class="tab" id="tab-tasks" onclick="switchDataset('tasks')">Tasks Schedule</button>
+      </div>
+      <textarea id="json-editor" spellcheck="false"></textarea>
+      <div class="row-actions">
+        <button class="btn ok" onclick="saveDataset()">✓ Save Dataset to Browser</button>
+        <button class="btn" onclick="exportAllJson()">📦 Export All JSON</button>
+        <button class="btn" onclick="document.getElementById('import-file').click()">📥 Import Backup JSON</button>
+        <button class="btn warn" onclick="clearCachedMaster()">🗑 Reset Cached Master</button>
+        <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importAllJson(event)">
+      </div>
+      <div class="status" id="data-status"></div>
+    </div>
+  </div>
+
+  <script>
+    const KEYS = {
+      groups: 'bf5_groups',
+      workers: 'bf5_workers',
+      tasks: 'bf5_tasks',
+      history: 'bf5_local_history'
+    };
+    let activeDataset = 'groups';
+
+    function safeParse(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed ?? fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function refreshKpis() {
+      const g = safeParse(KEYS.groups, []);
+      const w = safeParse(KEYS.workers, []);
+      const t = safeParse(KEYS.tasks, []);
+      const h = safeParse(KEYS.history, {});
+      document.getElementById('k-groups').textContent = Array.isArray(g) ? g.length : 0;
+      document.getElementById('k-workers').textContent = Array.isArray(w) ? w.length : 0;
+      document.getElementById('k-tasks').textContent = Array.isArray(t) ? t.length : 0;
+      document.getElementById('k-history').textContent = h && typeof h === 'object' ? Object.keys(h).length : 0;
+    }
+
+    function loadConfig() {
+      document.getElementById('cfg-url').value = localStorage.getItem('bf5_cloud_url') || '';
+      document.getElementById('cfg-pin').value = localStorage.getItem('bf5_cloud_pin') || '2623';
+      document.getElementById('cfg-gemini').value = localStorage.getItem('bf5_gemini_key') || '';
+      document.getElementById('cfg-pdf-mode').value = localStorage.getItem('bf5_pdf_folder_mode') || 'dated';
+    }
+
+    function saveConfig() {
+      localStorage.setItem('bf5_cloud_url', document.getElementById('cfg-url').value.trim());
+      localStorage.setItem('bf5_cloud_pin', (document.getElementById('cfg-pin').value || '2623').trim());
+      localStorage.setItem('bf5_gemini_key', document.getElementById('cfg-gemini').value.trim());
+      localStorage.setItem('bf5_pdf_folder_mode', document.getElementById('cfg-pdf-mode').value);
+      document.getElementById('cfg-status').textContent = 'Settings saved to this browser.';
+    }
+
+    function switchDataset(name) {
+      activeDataset = name;
+      ['groups', 'workers', 'tasks'].forEach(k => {
+        document.getElementById('tab-' + k).classList.toggle('active', k === name);
+      });
+      const data = safeParse(KEYS[name], []);
+      document.getElementById('json-editor').value = JSON.stringify(data, null, 2);
+      document.getElementById('data-status').textContent = '';
+    }
+
+    function saveDataset() {
+      try {
+        const parsed = JSON.parse(document.getElementById('json-editor').value);
+        if (!Array.isArray(parsed)) throw new Error('Dataset must be a JSON array.');
+        localStorage.setItem(KEYS[activeDataset], JSON.stringify(parsed));
+        refreshKpis();
+        document.getElementById('data-status').textContent = `Saved ${parsed.length} ${activeDataset} records.`;
+      } catch (e) {
+        document.getElementById('data-status').textContent = 'Invalid JSON: ' + e.message;
+      }
+    }
+
+    async function pullFromCloud() {
+      const url = (localStorage.getItem('bf5_cloud_url') || '').trim();
+      const pin = (localStorage.getItem('bf5_cloud_pin') || '2623').trim();
+      const st = document.getElementById('cfg-status');
+      if (!url) { st.textContent = 'Enter and save a Cloud URL first.'; return; }
+      st.textContent = 'Pulling from Cloud...';
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=getAll&pin=${encodeURIComponent(pin)}`);
+        const json = await res.json();
+        if (!json || !json.ok) throw new Error(json && json.error ? json.error : 'Cloud fetch failed');
+        if (Array.isArray(json.groups)) localStorage.setItem(KEYS.groups, JSON.stringify(json.groups));
+        if (Array.isArray(json.workers)) localStorage.setItem(KEYS.workers, JSON.stringify(json.workers));
+        if (Array.isArray(json.tasks)) localStorage.setItem(KEYS.tasks, JSON.stringify(json.tasks));
+        refreshKpis();
+        switchDataset(activeDataset);
+        st.textContent = 'Master data pulled and cached locally.';
+      } catch (e) {
+        st.textContent = 'Pull failed: ' + e.message;
+      }
+    }
+
+    async function pushMasterToCloud() {
+      const url = (localStorage.getItem('bf5_cloud_url') || '').trim();
+      const pin = (localStorage.getItem('bf5_cloud_pin') || '2623').trim();
+      const st = document.getElementById('cfg-status');
+      if (!url) { st.textContent = 'Enter and save a Cloud URL first.'; return; }
+      st.textContent = 'Pushing master data...';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveAll',
+            pin,
+            groups: safeParse(KEYS.groups, []),
+            workers: safeParse(KEYS.workers, []),
+            tasks: safeParse(KEYS.tasks, [])
+          })
+        });
+        const json = await res.json();
+        st.textContent = json && json.ok ? 'Master data synced to Cloud.' : ('Sync error: ' + (json && json.error || 'unknown'));
+      } catch (e) {
+        st.textContent = 'Push failed: ' + e.message;
+      }
+    }
+
+    function exportAllJson() {
+      const bundle = {
+        exportedAt: new Date().toISOString(),
+        groupsRaw: safeParse(KEYS.groups, []),
+        workersRaw: safeParse(KEYS.workers, []),
+        tasksRaw: safeParse(KEYS.tasks, []),
+        history: safeParse(KEYS.history, {})
+      };
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `BF5_Admin_Bundle_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    async function importAllJson(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const master = data.masterData || data;
+        if (Array.isArray(master.groupsRaw)) localStorage.setItem(KEYS.groups, JSON.stringify(master.groupsRaw));
+        if (Array.isArray(master.workersRaw)) localStorage.setItem(KEYS.workers, JSON.stringify(master.workersRaw));
+        if (Array.isArray(master.tasksRaw)) localStorage.setItem(KEYS.tasks, JSON.stringify(master.tasksRaw));
+        if (data.history && typeof data.history === 'object') localStorage.setItem(KEYS.history, JSON.stringify(data.history));
+        refreshKpis();
+        switchDataset(activeDataset);
+        document.getElementById('data-status').textContent = 'Imported backup bundle.';
+      } catch (e) {
+        document.getElementById('data-status').textContent = 'Import failed: ' + e.message;
+      }
+    }
+
+    function clearCachedMaster() {
+      if (!confirm('Clear cached groups, workers, and tasks from this browser?')) return;
+      [KEYS.groups, KEYS.workers, KEYS.tasks].forEach(k => localStorage.removeItem(k));
+      refreshKpis();
+      switchDataset(activeDataset);
+      document.getElementById('data-status').textContent = 'Cached master cleared.';
+    }
+
+    loadConfig();
+    refreshKpis();
+    switchDataset('groups');
+  </script>
+</body>
+</html>
