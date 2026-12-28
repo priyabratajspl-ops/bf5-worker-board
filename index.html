@@ -8661,6 +8661,19 @@ const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP
 <script>
 (function () {
   window.openAdminPage_ = function () {
+    var expectedPin = (
+      (typeof CLOUD_CONFIG_ !== 'undefined' && CLOUD_CONFIG_.pin) ||
+      localStorage.getItem('bf5_cloud_pin') ||
+      '2623'
+    ).trim();
+
+    var entered = prompt('Enter Cloud / Admin PIN to open Admin:');
+    if (entered === null) return;
+    if (entered.trim() !== expectedPin) {
+      alert('Incorrect PIN. Admin access denied.');
+      return;
+    }
+
     var target = './admin.html';
     var win = window.open(target, '_blank', 'noopener,noreferrer');
     if (!win && typeof showToast === 'function') {
