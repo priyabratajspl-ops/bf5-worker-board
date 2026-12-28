@@ -4004,7 +4004,8 @@ function renderSum(){
   const _ptStats = { s: 0, ss: 0, u: 0, t: 0 };
   allW.forEach(w => {
     if (!w || !w.name || att[w.name] === false) return;
-    const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP[String(w.name).trim().toUpperCase()] : null;
+    const normKey = (typeof normalizeMasterName_ === 'function') ? normalizeMasterName_(w.name) : String(w.name).trim().toUpperCase();
+const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP[normKey] : null;
     const sk = rec ? rec.skill : (w.type === 'skilled' ? 'SKILLED' : 'UNSKILLED');
     const ct = rec ? rec.contractor : '';
     const tgt = ct.indexOf('RK') !== -1 ? _rkStats : (ct.indexOf('PTECH') !== -1 ? _ptStats : null);
@@ -5726,8 +5727,8 @@ function updatePdfManpowerBreakdown() {
     var w = list[i];
     if (!w || !w.name) continue;
     if (typeof att !== 'undefined' && att[w.name] === false) continue;
-    var key = String(w.name).trim().toUpperCase();
-    var rec = WORKFORCE_MASTER_MAP[key];
+    var key = (typeof normalizeMasterName_ === 'function') ? normalizeMasterName_(w.name) : String(w.name).trim().toUpperCase();
+var rec = WORKFORCE_MASTER_MAP[key];
     var sk = rec ? rec.skill : (w.type === 'skilled' ? 'SKILLED' : 'UNSKILLED');
     var ct = rec ? rec.contractor : '';
     var target = null;
@@ -7288,7 +7289,12 @@ var DEFAULT_WM_ALIASES_ = {
   "KC PANDA": "KHIROD CHANDRA PANDA",
   "ROBIN KHALKO": "ROBIN XALXO",
   "PUNEET MAHATO": "PUNIT MOHATO",
-  "NEERAJ KUMAR": "NIRAJ KUMAR"
+  "NEERAJ KUMAR": "NIRAJ KUMAR",
+  "MD REHMAN": "MOHAMMED REHMAN",
+  "BUDHURAM BHUMIZ": "BUDHU RAM BHUMIJ",
+  "MANISH SOY": "MANISH KUMAR SOY",
+  "CHITRA TANTY": "CHITRA TANTI",
+  "KATRINA KANDULANA": "KATRINA KANDULONA"
 };
 
 (function loadSavedAliases_() {
@@ -8158,8 +8164,8 @@ function triggerLogbookOcr() {
     if (!Array.isArray(allW)) return { rk, pt };
     allW.forEach(w => {
       if (!w || !w.name || (att && att[w.name] === false)) return;
-      const key = String(w.name).trim().toUpperCase();
-      const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP[key] : null;
+      const key = (typeof normalizeMasterName_ === 'function') ? normalizeMasterName_(w.name) : String(w.name).trim().toUpperCase();
+const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP[key] : null;
       const sk = rec ? rec.skill : (w.type === 'skilled' ? 'SKILLED' : 'UNSKILLED');
       const ct = rec ? String(rec.contractor || '').toUpperCase() : '';
       const tgt = ct.indexOf('RK') !== -1 ? rk : (ct.indexOf('PTECH') !== -1 ? pt : null);
