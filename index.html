@@ -8688,5 +8688,335 @@ function triggerLogbookOcr() {
   document.addEventListener('DOMContentLoaded', populateMoreMenu_);
 })();
 </script>
+<script>
+(function () {
+  var QUEUE_KEY = 'bf5_sync_queue';
+  var META_KEY = 'bf5_sync_meta';
+  var DEVICE_KEY = 'bf5_device_id';
+  var MAX_RETRIES = 8;
+  var flushing = false;
+  var conflictPromptOpen = false;
+
+  function getDeviceId_() {
+    var id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = 'dev_' + Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+    }
+    return id;
+  }
+
+  function getCfg_() {
+    return {
+      url: (localStorage.getItem('bf5_cloud_url') || '').trim(),
+      pin: (localStorage.getItem('bf5_cloud_pin') || '2623').trim()
+    };
+  }
+
+  function readQueue_() {
+    try {
+      var q = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+      return Array.isArray(q) ? q : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeQueue_(q) {
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q.slice(-100))); } catch (e) {}
+    updateQueueBadge_();
+  }
+
+  function readMeta_() {
+    try { return JSON.parse(localStorage.getItem(META_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
+  function writeMeta_(m) {
+    try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+
+  function parseTs_(iso) {
+    var t = Date.parse(iso || '');
+    return isNaN(t) ? 0 : t;
+  }
+
+  function updateQueueBadge_() {
+    var el = document.getElementById('bf5SyncBadge');
+    if (!el) return;
+    var q = readQueue_();
+    var base = el.getAttribute('data-base-text') || el.textContent.replace(/\s*\(\d+\s*queued\)/i, '');
+    el.setAttribute('data-base-text', base);
+    el.textContent = q.length ? (base + ' (' + q.length + ' queued)') : base;
+    el.title = q.length
+      ? (q.length + ' offline change(s) queued. Click to retry sync now.')
+      : 'Click to pull latest session from Google Drive';
+  }
+
+  function enqueueOp_(op) {
+    var q = readQueue_();
+    var dedupKey = op.action + ':' + (op.date || '');
+    q = q.filter(function (item) {
+      return (item.action + ':' + (item.date || '')) !== dedupKey;
+    });
+    op.id = op.id || (Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+    op.queuedAt = new Date().toISOString();
+    op.retries = op.retries || 0;
+    q.push(op);
+    writeQueue_(q);
+  }
+
+  function buildSessionPayload_(dateStr) {
+    var nowIso = new Date().toISOString();
+    return {
+      date: dateStr,
+      updatedAt: nowIso,
+      deviceId: getDeviceId_(),
+      attendance: Object.keys(att || {}).filter(function (k) { return att[k] === false; }),
+      extraWorkers: extraWorkers || {},
+      movedOut: movedOut || {},
+      tasksState: tasksState || {},
+      skippedTasks: (typeof skippedScheduledTasks !== 'undefined') ? skippedScheduledTasks : {},
+      areaRemarks: (typeof areaRemarks !== 'undefined') ? areaRemarks : {},
+      customAreas: (typeof customAreas !== 'undefined') ? customAreas : [],
+      frozen: !!frozen,
+      complianceState: (typeof complianceState !== 'undefined') ? complianceState : {},
+      complianceReasons: (typeof complianceReasons !== 'undefined') ? complianceReasons : {},
+      complianceRemarks: (typeof complianceRemarks !== 'undefined') ? complianceRemarks : {},
+      rspOverrides: (typeof rspOverrides !== 'undefined') ? rspOverrides : {},
+      contractOverrides: (typeof contractOverrides !== 'undefined') ? contractOverrides : {}
+    };
+  }
+
+  function buildHistoryPayload_(dateStr) {
+    var built = (typeof buildWorkerTasksRecord === 'function')
+      ? buildWorkerTasksRecord()
+      : { workerGroups: [], areaTasks: [] };
+    var compliance = [];
+    var areas = (typeof getAllAreas === 'function') ? getAllAreas() : [];
+    areas.forEach(function (a) {
+      var tasks = (tasksState && tasksState[a.id]) || [];
+      tasks.forEach(function (t, i) {
+        var key = a.id + '-' + i;
+        compliance.push({
+          area: a.area,
+          task: t.name,
+          adhoc: !!(t && t.adhoc),
+          status: (complianceState && complianceState[key]) || null,
+          reasonCode: (typeof complianceReasons !== 'undefined' && complianceReasons[key]) || null,
+          remark: (typeof complianceRemarks !== 'undefined' && complianceRemarks[key]) || null
+        });
+      });
+    });
+    return {
+      date: dateStr,
+      updatedAt: new Date().toISOString(),
+      deviceId: getDeviceId_(),
+      workerGroups: built.workerGroups || [],
+      areaTasks: built.areaTasks || [],
+      compliance: compliance,
+      savedAt: new Date().toISOString()
+    };
+  }
+
+  async function postCloud_(bodyObj) {
+    var cfg = getCfg_();
+    if (!cfg.url) throw new Error('No Cloud URL');
+    if (navigator.onLine === false) throw new Error('Offline');
+    var res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ pin: cfg.pin }, bodyObj))
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var json = await res.json();
+    if (!json || json.ok === false) throw new Error((json && json.error) || 'Cloud rejected write');
+    return json;
+  }
+
+  async function fetchRemoteSession_(dateStr) {
+    var cfg = getCfg_();
+    if (!cfg.url || navigator.onLine === false) return null;
+    var sep = cfg.url.indexOf('?') === -1 ? '?' : '&';
+    var res = await fetch(
+      cfg.url + sep + 'action=getSession&date=' + encodeURIComponent(dateStr) + '&pin=' + encodeURIComponent(cfg.pin)
+    );
+    if (!res.ok) return null;
+    var json = await res.json();
+    return (json && json.ok && json.session) ? json.session : null;
+  }
+
+  function applyRemoteSession_(s) {
+    if (!s) return;
+    if (Array.isArray(allW)) allW.forEach(function (w) { if (w && w.name) att[w.name] = true; });
+    if (Array.isArray(s.attendance)) s.attendance.forEach(function (n) { att[n] = false; });
+    if (s.extraWorkers) extraWorkers = s.extraWorkers;
+    if (s.movedOut) movedOut = s.movedOut;
+    if (s.tasksState) tasksState = s.tasksState;
+    if (s.skippedTasks) skippedScheduledTasks = s.skippedTasks;
+    if (s.areaRemarks) areaRemarks = s.areaRemarks;
+    if (s.customAreas) customAreas = s.customAreas;
+    if (typeof s.frozen === 'boolean') frozen = s.frozen;
+    if (s.complianceState) complianceState = s.complianceState;
+    if (typeof complianceReasons !== 'undefined' && s.complianceReasons) complianceReasons = s.complianceReasons;
+    if (typeof complianceRemarks !== 'undefined' && s.complianceRemarks) complianceRemarks = s.complianceRemarks;
+    if (s.rspOverrides) rspOverrides = s.rspOverrides;
+    if (s.contractOverrides) contractOverrides = s.contractOverrides;
+
+    var meta = readMeta_();
+    if (s.date && s.updatedAt) {
+      meta[s.date] = { lastSyncedAt: s.updatedAt, remoteDeviceId: s.deviceId || '' };
+      writeMeta_(meta);
+    }
+
+    if (typeof renderS1 === 'function') renderS1();
+    if (typeof renderRSP === 'function') renderRSP();
+    if (typeof renderContract === 'function') renderContract();
+    if (curStep === 2 && typeof renderBoard === 'function') renderBoard();
+    else if (curStep === 3 && typeof renderDailyRSPBoard === 'function') renderDailyRSPBoard();
+    else if (curStep === 4 && typeof renderContractBoard === 'function') renderContractBoard();
+    else if (curStep === 5 && typeof renderTasks === 'function') renderTasks();
+    else if (curStep === 6 && typeof renderSum === 'function') renderSum();
+    else if (curStep === 7 && typeof renderCompliance === 'function') renderCompliance();
+  }
+
+  async function checkConflictBeforePush_(dateStr, force) {
+    if (force) return true;
+    var meta = readMeta_()[dateStr] || {};
+    var knownTs = parseTs_(meta.lastSyncedAt);
+    if (!knownTs) return true;
+    try {
+      var remote = await fetchRemoteSession_(dateStr);
+      if (!remote || !remote.updatedAt) return true;
+      var remoteTs = parseTs_(remote.updatedAt);
+      if (remoteTs > knownTs + 1000 && remote.deviceId && remote.deviceId !== getDeviceId_()) {
+        if (conflictPromptOpen) return false;
+        conflictPromptOpen = true;
+        var keepLocal = confirm(
+          'Sync Conflict Detected (' + dateStr + '):\n\n' +
+          'Another device updated this shift at ' + remote.updatedAt + '.\n' +
+          'Click OK to overwrite with THIS device\'s changes, or Cancel to load the newer cloud version.'
+        );
+        conflictPromptOpen = false;
+        if (!keepLocal) {
+          applyRemoteSession_(remote);
+          if (typeof showToast === 'function') showToast('Loaded newer cloud session');
+          return false;
+        }
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  window.flushBf5SyncQueue = async function () {
+    if (flushing) return;
+    var cfg = getCfg_();
+    if (!cfg.url || navigator.onLine === false) return;
+    var q = readQueue_();
+    if (!q.length) return;
+
+    flushing = true;
+    var remaining = [];
+    var synced = 0;
+
+    for (var i = 0; i < q.length; i++) {
+      var op = q[i];
+      try {
+        if (op.action === 'saveSession') {
+          await postCloud_({ action: 'saveSession', date: op.date, session: op.payload });
+          var meta = readMeta_();
+          meta[op.date] = { lastSyncedAt: (op.payload && op.payload.updatedAt) || new Date().toISOString(), remoteDeviceId: getDeviceId_() };
+          writeMeta_(meta);
+        } else if (op.action === 'saveHistory') {
+          await postCloud_({ action: 'saveHistory', date: op.date, record: op.payload });
+        }
+        synced++;
+      } catch (e) {
+        op.retries = (op.retries || 0) + 1;
+        if (op.retries <= MAX_RETRIES) remaining.push(op);
+      }
+    }
+
+    writeQueue_(remaining);
+    flushing = false;
+
+    if (synced > 0 && typeof showToast === 'function') {
+      showToast('Replayed ' + synced + ' queued sync item(s)');
+    }
+  };
+
+  var origSaveSession = window.saveSession;
+  window.saveSession = async function (opts) {
+    var force = !!(opts && opts.force);
+    var dateStr = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+    var payload = buildSessionPayload_(dateStr);
+    var cfg = getCfg_();
+
+    if (!cfg.url) {
+      if (typeof origSaveSession === 'function') return origSaveSession.apply(this, arguments);
+      return;
+    }
+
+    var allowed = await checkConflictBeforePush_(dateStr, force);
+    if (!allowed) return;
+
+    try {
+      await postCloud_({ action: 'saveSession', date: dateStr, session: payload });
+      var meta = readMeta_();
+      meta[dateStr] = { lastSyncedAt: payload.updatedAt, remoteDeviceId: getDeviceId_() };
+      writeMeta_(meta);
+      await window.flushBf5SyncQueue();
+    } catch (e) {
+      enqueueOp_({ action: 'saveSession', date: dateStr, payload: payload });
+      if (typeof showToast === 'function') showToast('Offline: session queued for sync');
+    }
+  };
+
+  var origSaveHistory = window.saveHistory;
+  window.saveHistory = async function () {
+    var dateStr = (typeof getPlanDateStr === 'function') ? getPlanDateStr() : new Date().toISOString().slice(0, 10);
+    var record = buildHistoryPayload_(dateStr);
+
+    try {
+      var map = JSON.parse(localStorage.getItem('bf5_local_history') || '{}') || {};
+      map[dateStr] = record;
+      localStorage.setItem('bf5_local_history', JSON.stringify(map));
+    } catch (e) {}
+
+    var cfg = getCfg_();
+    if (!cfg.url) {
+      if (typeof origSaveHistory === 'function') return origSaveHistory.apply(this, arguments);
+      return;
+    }
+
+    try {
+      await postCloud_({ action: 'saveHistory', date: dateStr, record: record });
+      await window.flushBf5SyncQueue();
+      if (typeof showToast === 'function') showToast('History saved to Cloud');
+    } catch (e) {
+      enqueueOp_({ action: 'saveHistory', date: dateStr, payload: record });
+      if (typeof showToast === 'function') showToast('Offline: history queued for sync');
+    }
+  };
+
+  // Wire badge click to retry queue when items are pending
+  document.addEventListener('DOMContentLoaded', function () {
+    updateQueueBadge_();
+    var badge = document.getElementById('bf5SyncBadge');
+    if (badge) {
+      badge.addEventListener('click', function () {
+        if (readQueue_().length) window.flushBf5SyncQueue();
+      });
+    }
+  });
+
+  window.addEventListener('online', function () { window.flushBf5SyncQueue(); });
+  window.addEventListener('pageshow', function () { window.flushBf5SyncQueue(); });
+  setInterval(function () {
+    updateQueueBadge_();
+    if (navigator.onLine !== false && readQueue_().length) window.flushBf5SyncQueue();
+  }, 30000);
+})();
+</script>
 </body>
 </html>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
