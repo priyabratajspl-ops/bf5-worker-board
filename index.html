@@ -9119,5 +9119,85 @@ function triggerLogbookOcr() {
   }
 })();
 </script>
+<script>
+(function () {
+  var IDLE_MS = 30 * 60 * 1000; // 30 minutes
+  var idleTimer = null;
+  var autoLocking = false;
+
+  function isViewerLocked_() {
+    var btn = document.getElementById('roleLockBtn');
+    if (btn && /viewer/i.test(btn.textContent || '') && btn.classList.contains('locked')) {
+      return true;
+    }
+    if (typeof window.isViewerMode === 'boolean') return window.isViewerMode;
+    if (typeof window.viewerMode === 'boolean') return window.viewerMode;
+    return localStorage.getItem('bf5_viewer_locked') === '1';
+  }
+
+  function engageViewerLock_() {
+    if (isViewerLocked_()) return;
+    if (typeof window.setRoleLockMode === 'function') {
+      window.setRoleLockMode(true);
+      return;
+    }
+    if (typeof window.toggleRoleLockMode === 'function') {
+      window.toggleRoleLockMode();
+      if (isViewerLocked_()) return;
+    }
+    var btn = document.getElementById('roleLockBtn');
+    if (btn) btn.click();
+    try { localStorage.setItem('bf5_viewer_locked', '1'); } catch (e) {}
+  }
+
+  async function saveAndLock_() {
+    if (autoLocking || isViewerLocked_()) return;
+    autoLocking = true;
+    try {
+      if (typeof window.saveLocalState === 'function') {
+        try { window.saveLocalState(); } catch (e) {}
+      }
+      if (typeof window.saveSession === 'function') {
+        try { await window.saveSession(); } catch (e) {}
+      }
+      engageViewerLock_();
+      if (typeof window.dockHeaderControls_ === 'function') {
+        window.dockHeaderControls_();
+      }
+      if (typeof showToast === 'function') {
+        showToast('Idle 30 min: work saved & switched to Viewer Mode');
+      }
+    } finally {
+      autoLocking = false;
+    }
+  }
+
+  function resetIdleTimer_() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(saveAndLock_, IDLE_MS);
+  }
+
+  ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'].forEach(function (ev) {
+    document.addEventListener(ev, resetIdleTimer_, { passive: true });
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) {
+      resetIdleTimer_();
+    }
+  });
+
+  window.registerHelpFeature && window.registerHelpFeature({
+    id: 'idle_autosave_autolock',
+    title: '30-Minute Idle Auto-Save & Auto-Lock',
+    step: 'Global',
+    category: 'Security',
+    summary: 'Automatically saves the active session (or queues it offline) and locks into Viewer Mode after 30 minutes of inactivity.',
+    howTo: 'Any tap, keystroke, or scroll resets the timer; re-enter your PIN to leave Viewer Mode.'
+  });
+
+  resetIdleTimer_();
+})();
+</script>
 </body>
 </html>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
