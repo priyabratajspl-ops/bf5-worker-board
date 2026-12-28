@@ -1515,7 +1515,7 @@ body.hide-rk-card .rpt-nums {
       <button class="topnav-btn back" onclick="triggerImportJsonBackup()" title="Restore from a JSON backup file">📥 Restore</button>
       <input type="file" id="json-backup-input" accept=".json,application/json" style="display:none" onchange="importJsonBackup(event)">
       <button class="topnav-btn back" onclick="window.open('https://script.google.com/macros/s/AKfycbx-As7F_5rz41aXrFgcEjsrt-z9sGsIBtC4ALrRQMhES0zDE8-DOH9zIbyPoZDIm7U5/exec','_blank')" title="Open BF-5 Equipment QR Portal">📱 QR Portal</button>
-      <button class="topnav-btn back" onclick="window.open('/admin.html','_blank')" title="Manage job schedule master">⚙ Admin</button>
+      <button class="topnav-btn back" onclick="openAdminPage_()" title="Manage job schedule master">⚙ Admin</button>
     </div>
     <div class="more-menu-wrap" id="moreMenuWrap">
   <button type="button" class="more-menu-btn" id="moreMenuBtn" onclick="toggleMoreMenu(event)">⋯ More</button>
@@ -8634,6 +8634,58 @@ function triggerLogbookOcr() {
   });
 
   document.addEventListener('DOMContentLoaded', syncRoleLockUI_);
+})();
+</script>
+<script>
+(function () {
+  window.openAdminPage_ = function () {
+    var target = './admin.html';
+    var win = window.open(target, '_blank', 'noopener,noreferrer');
+    if (!win && typeof showToast === 'function') {
+      showToast('Unable to open Admin page');
+    }
+  };
+
+  window.populateMoreMenu_ = function () {
+    var pop = document.getElementById('moreMenuPopover');
+    var srcNav = document.querySelector('.topbar-row1 .topnav');
+    if (!pop || !srcNav) return;
+
+    pop.innerHTML = '';
+    var btns = srcNav.querySelectorAll('button.topnav-btn');
+    btns.forEach(function (btn) {
+      var clone = btn.cloneNode(true);
+      clone.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof window.closeMoreMenu === 'function') window.closeMoreMenu();
+        btn.click();
+      });
+      pop.appendChild(clone);
+    });
+  };
+
+  window.toggleMoreMenu = function (event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    var pop = document.getElementById('moreMenuPopover');
+    if (!pop) return;
+    if (!pop.children.length) populateMoreMenu_();
+    pop.classList.toggle('show');
+  };
+
+  window.closeMoreMenu = function () {
+    var pop = document.getElementById('moreMenuPopover');
+    if (pop) pop.classList.remove('show');
+  };
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#moreMenuWrap')) closeMoreMenu();
+  });
+
+  document.addEventListener('DOMContentLoaded', populateMoreMenu_);
 })();
 </script>
 </body>
