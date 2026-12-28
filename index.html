@@ -164,6 +164,8 @@ body{font-family:'Amazon Ember',-apple-system,BlinkMacSystemFont,'Segoe UI',sans
 .task-popup .tp-btn.add:hover{background:#37475a}
 .task-popup .tp-btn.rem{background:var(--amz-orange);color:var(--amz-dark)}
 .task-popup .tp-btn.rem:hover{background:var(--amz-orange-dk)}
+.task-popup .tp-btn.edt{background:#1d4ed8;color:#fff}
+.task-popup .tp-btn.edt:hover{background:#1e40af}
 
 /* DROP HINT in each card */
 .dropzone{margin-top:6px;padding:4px;border-radius:5px;text-align:center;font-size:9px;color:#c0c8d4;transition:.2s;pointer-events:none}
@@ -1865,7 +1867,26 @@ body.hide-rk-card .rpt-nums {
     </div>
   </div>
 </div>
-
+<!-- Edit Task Modal -->
+<div class="modal-overlay" id="editTaskModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Edit Task</h3><button class="modal-close" onclick="closeEditTaskModal()">✕</button></div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label>Select Task to Edit</label>
+        <select id="et-select" onchange="loadEditTaskText()"><option value="">-- Select a task --</option></select>
+      </div>
+      <div class="modal-field">
+        <label>Updated Task Name</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input type="text" id="et-name" placeholder="Update task name..." style="flex:1">
+          <button type="button" class="mic-btn" id="et-mic-btn" onclick="toggleVoiceDictation('et-name', this)" title="Voice dictation">🎤 Mic</button>
+        </div>
+      </div>
+      <button class="modal-submit" onclick="submitEditTask()">Save Changes</button>
+    </div>
+  </div>
+</div>
 <!-- WhatsApp Numbers Modal -->
 <div class="modal-overlay" id="waModal">
   <div class="modal">
@@ -3816,7 +3837,7 @@ function renderBoard(){
     const tCnt=aTasks.length;
     const tBadgeCls=tCnt>0?'has':'none';
     const tList=tCnt>0?aTasks.map(t=>`<div class="tp-item"><span class="tp-dot"></span>${t.name}</div>`).join(''):'<div class="tp-empty">No tasks for today</div>';
-    const taskBadge=`<button class="task-badge ${tBadgeCls}" onclick="event.stopPropagation();toggleTaskPopup(this)">${tCnt} task${tCnt!==1?'s':''}</button><div class="task-popup"><div class="tp-title">📋 ${a.area}</div><div class="tp-list">${tList}</div><div class="tp-actions"><button class="tp-btn add" onclick="event.stopPropagation();addTask(${a.id})">+ Add Task</button><button class="tp-btn rem" onclick="event.stopPropagation();removeTask(${a.id})">− Remove</button></div></div>`;
+    const taskBadge=`<button class="task-badge ${tBadgeCls}" onclick="event.stopPropagation();toggleTaskPopup(this)">${tCnt} task${tCnt!==1?'s':''}</button><div class="task-popup"><div class="tp-title">📋 ${a.area}</div><div class="tp-list">${tList}</div><div class="tp-actions"><button class="tp-btn add" onclick="event.stopPropagation();addTask(${a.id})">+ Add Task</button><button class="tp-btn edt" onclick="event.stopPropagation();editTask(${a.id})">✎ Edit</button><button class="tp-btn rem" onclick="event.stopPropagation();removeTask(${a.id})">− Remove</button></div><button class="tp-btn add" onclick="event.stopPropagation();addTask(${a.id})">+ Add Task</button><button class="tp-btn rem" onclick="event.stopPropagation();removeTask(${a.id})">− Remove</button></div></div>`;
     return`<div class="${cls}" data-aid="${a.id}" ondragover="dOCard(event)" ondragleave="dLCard(event)" ondrop="dDCard(event)"><div class="aname">${a.area}${areaTag}${taskBadge}</div><div class="bworkers">${chips}</div><div class="dropzone">+ drop here to assign</div></div>`;
   }).join('') + `<div class="add-area-btn" onclick="addArea()">＋ Add Area</div>`;
 
@@ -4440,6 +4461,7 @@ function renderTasks(){
         <div class="tlist">${items}</div>
         <div class="task-btns">
           <div class="tadd-btn" onclick="event.stopPropagation();addTask(${a.id})">+ Add Task</div>
+          <div class="tadd-btn" style="background:#1d4ed8;color:#fff" onclick="event.stopPropagation();editTask(${a.id})">✎ Edit Task</div>
           <div class="trem-btn" onclick="event.stopPropagation();removeTask(${a.id})">− Remove Task</div>
         </div>
       </div>
@@ -4509,7 +4531,54 @@ function submitRemoveTask(){
   showToast('Task removed');
   scheduleSessionSave();
 }
+let etAreaId = null;
 
+function editTask(areaId) {
+  etAreaId = areaId;
+  const sel = document.getElementById('et-select');
+  const tasks = tasksState[areaId] || [];
+  sel.innerHTML = '<option value="">-- Select a task --</option>';
+  tasks.forEach((t, i) => {
+    sel.innerHTML += `<option value="${i}">${t.name}${t.adhoc ? ' (ADHOC)' : ''}</option>`;
+  });
+  document.getElementById('et-name').value = tasks[0] ? tasks[0].name : '';
+  if (tasks.length) sel.value = '0';
+  document.getElementById('editTaskModal').classList.add('show');
+}
+
+function loadEditTaskText() {
+  const sel = document.getElementById('et-select');
+  const idx = parseInt(sel.value, 10);
+  const tasks = tasksState[etAreaId] || [];
+  document.getElementById('et-name').value = (!isNaN(idx) && tasks[idx]) ? tasks[idx].name : '';
+}
+
+function closeEditTaskModal() {
+  document.getElementById('editTaskModal').classList.remove('show');
+}
+
+function submitEditTask() {
+  const idx = parseInt(document.getElementById('et-select').value, 10);
+  const newName = document.getElementById('et-name').value.trim();
+  const tasks = tasksState[etAreaId] || [];
+  if (isNaN(idx) || !tasks[idx]) { alert('Please select a task to edit.'); return; }
+  if (!newName) { alert('Please enter a task name.'); return; }
+
+  const oldTask = tasks[idx];
+  if (!oldTask.adhoc && oldTask.name !== newName) {
+    if (!skippedScheduledTasks[etAreaId]) skippedScheduledTasks[etAreaId] = [];
+    if (!skippedScheduledTasks[etAreaId].includes(oldTask.name)) {
+      skippedScheduledTasks[etAreaId].push(oldTask.name);
+    }
+  }
+
+  tasks[idx] = { ...oldTask, name: newName, adhoc: true };
+  closeEditTaskModal();
+  if (curStep === 2) renderBoard();
+  else renderTasks();
+  showToast('Task updated!');
+  scheduleSessionSave();
+}
 // ===== EXPORT EXCEL =====
 function exportExcel(){
   const d=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -8641,7 +8710,7 @@ const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP
     'tapS', 'tapU', 'tapRSP', 'tAtt', 'mAll', 'toggleF',
     'removeFromArea', 'removeDeployed', 'dropToPool',
     'editRemark', 'saveRemark',
-    'addTask', 'submitAddTask', 'removeTask', 'submitRemoveTask',
+    'addTask', 'submitAddTask', 'removeTask', 'submitRemoveTask','editTask', 'submitEditTask',
     'setCompliance', 'markAllComplied', 'markAreaComplied',
     'editComplianceRemark', 'setComplianceReason',
     'submitAddPerson', 'submitRemovePerson', 'submitAddRSP', 'submitRemoveRSP',
