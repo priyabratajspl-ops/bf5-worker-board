@@ -1516,6 +1516,7 @@ body.hide-rk-card .rpt-nums {
       <input type="file" id="json-backup-input" accept=".json,application/json" style="display:none" onchange="importJsonBackup(event)">
       <button class="topnav-btn back" onclick="window.open('https://script.google.com/macros/s/AKfycbx-As7F_5rz41aXrFgcEjsrt-z9sGsIBtC4ALrRQMhES0zDE8-DOH9zIbyPoZDIm7U5/exec','_blank')" title="Open BF-5 Equipment QR Portal">📱 QR Portal</button>
       <button class="topnav-btn back" onclick="openAdminPage_()" title="Manage job schedule master">⚙ Admin</button>
+      <button class="topnav-btn back" onclick="window.open('./help.html','_blank','noopener,noreferrer')" title="Open Help &amp; PDF Manual">❓ Help</button>
     </div>
     <div class="more-menu-wrap" id="moreMenuWrap">
   <button type="button" class="more-menu-btn" id="moreMenuBtn" onclick="toggleMoreMenu(event)">⋯ More</button>
@@ -9016,6 +9017,69 @@ function triggerLogbookOcr() {
     updateQueueBadge_();
     if (navigator.onLine !== false && readQueue_().length) window.flushBf5SyncQueue();
   }, 30000);
+})();
+</script>
+<script>
+(function () {
+  var HELP_KEY = 'bf5_help_features';
+
+  function readHelp_() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(HELP_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeHelp_(arr) {
+    try { localStorage.setItem(HELP_KEY, JSON.stringify(arr.slice(-100))); } catch (e) {}
+  }
+
+  window.registerHelpFeature = function (feat) {
+    if (!feat || !feat.id || !feat.title) return;
+    var list = readHelp_();
+    var idx = list.findIndex(function (x) { return x.id === feat.id; });
+    var entry = {
+      id: feat.id,
+      title: feat.title,
+      step: feat.step || 'Global',
+      category: feat.category || 'Feature',
+      summary: feat.summary || '',
+      howTo: feat.howTo || ''
+    };
+    if (idx >= 0) list[idx] = entry;
+    else list.push(entry);
+    writeHelp_(list);
+  };
+
+  function scanDomHelpAttributes_() {
+    document.querySelectorAll('[data-help-title]').forEach(function (el) {
+      var title = (el.getAttribute('data-help-title') || '').trim();
+      if (!title) return;
+      var id = (el.getAttribute('data-help-id') || el.id || title.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+      window.registerHelpFeature({
+        id: 'dom_' + id,
+        title: title,
+        step: el.getAttribute('data-help-step') || 'UI',
+        category: el.getAttribute('data-help-category') || 'Auto-Detected',
+        summary: el.getAttribute('data-help-summary') || (el.title || title),
+        howTo: el.getAttribute('data-help-howto') || 'Click the corresponding control in the top bar or step view.'
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    scanDomHelpAttributes_();
+    window.registerHelpFeature({
+      id: 'offline_queue_conflict_guard',
+      title: 'Offline Sync Queue & Conflict Guard',
+      step: 'Global',
+      category: 'Sync',
+      summary: 'Queues saveSession and saveHistory writes in bf5_sync_queue when offline, replays on reconnect, and checks updatedAt conflicts.',
+      howTo: 'Click the sync badge to retry queued writes, or keep/overwrite when a conflict prompt appears.'
+    });
+  });
 })();
 </script>
 </body>
