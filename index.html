@@ -8306,141 +8306,6 @@ async function handleLogbookOcrFile(ev) {
   });
 })();
 </script>
-<script>
-(function () {
-  var SECONDARY_LABELS = [
-    'Analytics', 'Aliases', 'Cloud', 'Backup', 'Restore', 'QR Portal', 'Admin'
-  ];
-
-  function populateMoreMenu_() {
-    var pop = document.getElementById('moreMenuPopover');
-    var srcNav = document.querySelector('.topbar-row1 .topnav');
-    if (!pop || !srcNav) return;
-
-    pop.innerHTML = '';
-    var btns = Array.prototype.slice.call(srcNav.querySelectorAll('button.topnav-btn'));
-    btns.forEach(function (btn) {
-      var txt = (btn.textContent || '').trim();
-      var isSecondary = SECONDARY_LABELS.some(function (k) { return txt.indexOf(k) !== -1; });
-      if (!isSecondary) return;
-      var clone = document.createElement('button');
-      clone.type = 'button';
-      clone.className = 'topnav-btn back';
-      clone.textContent = txt;
-      clone.onclick = function (e) {
-        e.stopPropagation();
-        closeMoreMenu();
-        btn.click();
-      };
-      pop.appendChild(clone);
-    });
-
-    // Also include the date picker / backfill controls on narrow screens
-    var dateBox = document.querySelector('.topbar-row1 > div[style*="border-radius:4px"]');
-    if (dateBox && !pop.querySelector('.mm-date-row')) {
-      var wrap = document.createElement('div');
-      wrap.className = 'mm-date-row';
-      wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;margin-top:4px;border-top:1px solid #485769;';
-      ['btn-today', 'btn-tomorrow', 'backfillToggleBtn'].forEach(function (id) {
-        var orig = document.getElementById(id);
-        if (!orig) return;
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'topnav-btn back';
-        b.style.cssText = 'flex:1;padding:6px 8px !important;font-size:11px !important;';
-        b.textContent = orig.textContent;
-        b.onclick = function (e) { e.stopPropagation(); closeMoreMenu(); orig.click(); };
-        wrap.appendChild(b);
-      });
-      pop.appendChild(wrap);
-    }
-  }
-
-  window.toggleMoreMenu = function (e) {
-    if (e) e.stopPropagation();
-    populateMoreMenu_();
-    var pop = document.getElementById('moreMenuPopover');
-    if (pop) pop.classList.toggle('show');
-  };
-
-  window.closeMoreMenu = function () {
-    var pop = document.getElementById('moreMenuPopover');
-    if (pop) pop.classList.remove('show');
-  };
-
-  document.addEventListener('click', function (e) {
-    if (!e.target.closest('#moreMenuWrap')) closeMoreMenu();
-  });
-
-  document.addEventListener('DOMContentLoaded', populateMoreMenu_);
-})();
-function openOcrReviewModal(initialText) {
-  const modal = document.getElementById('ocrReviewModal');
-  const ta = document.getElementById('ocrRawInput');
-  if (!modal || !ta) return;
-  if (typeof initialText === 'string') ta.value = initialText;
-  modal.classList.add('open');
-  if (ta.value.trim()) parseOcrTextToRows();
-}
-
-function closeOcrReviewModal() {
-  const modal = document.getElementById('ocrReviewModal');
-  if (modal) modal.classList.remove('open');
-}
-
-function parseOcrTextToRows() {
-  const ta = document.getElementById('ocrRawInput');
-  const host = document.getElementById('ocrReviewRows');
-  if (!ta || !host) return;
-  const areas = typeof getAllAreas === 'function' ? getAllAreas() : [];
-  const opts = areas.map(a => `<option value="${a.id}">${a.area}</option>`).join('');
-  const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-
-  host.innerHTML = lines.map((line, i) => `
-    <div class="ocr-row" data-idx="${i}">
-      <select class="ocr-area">${opts}</select>
-      <input type="text" class="ocr-text" value="${line.replace(/"/g, '&quot;')}">
-      <label style="display:flex;gap:6px;align-items:center;font-weight:600;">
-        <input type="checkbox" class="ocr-keep" checked> Add
-      </label>
-    </div>
-  `).join('');
-}
-
-function applyOcrReviewedItems() {
-  const host = document.getElementById('ocrReviewRows');
-  if (!host) return;
-  let added = 0;
-  host.querySelectorAll('.ocr-row').forEach(row => {
-    if (!row.querySelector('.ocr-keep')?.checked) return;
-    const areaId = row.querySelector('.ocr-area')?.value;
-    const text = (row.querySelector('.ocr-text')?.value || '').trim();
-    if (!areaId || !text) return;
-    if (!Array.isArray(tasksState[areaId])) tasksState[areaId] = [];
-    if (!tasksState[areaId].some(t => t.name === text)) {
-      tasksState[areaId].push({ name: text, adhoc: true, source: 'ocr' });
-      added++;
-    }
-  });
-  if (typeof renderTasks === 'function') renderTasks();
-  if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
-  if (typeof showToast === 'function') showToast(added ? `📷 Added ${added} OCR task(s)` : 'No new OCR tasks applied');
-  closeOcrReviewModal();
-}
-
-(function mountOcrLauncher_() {
-  if (document.getElementById('ocr-open-btn')) return;
-  const target = document.getElementById('comp-reason-bar') || document.querySelector('.topbar');
-  if (!target) return;
-  const btn = document.createElement('button');
-  btn.id = 'ocr-open-btn';
-  btn.type = 'button';
-  btn.className = 'bf';
-  btn.textContent = '📷 OCR Review';
-  btn.onclick = () => openOcrReviewModal();
-  target.appendChild(btn);
-})();
-</script>
 <div id="ocrReviewModal" class="ocr-overlay" role="dialog" aria-modal="true" aria-labelledby="ocrModalTitle">
   <div class="ocr-modal">
     <div class="ocr-head">
@@ -8456,6 +8321,103 @@ function applyOcrReviewedItems() {
     <div id="ocrReviewRows" class="ocr-rows"></div>
   </div>
 </div>
+<script>
+/* ===== ROLE-BASED VIEW LOCK (VIEWER vs SHIFT INCHARGE EDIT MODE) ===== */
+(function () {
+  var isEditMode = sessionStorage.getItem('bf5_edit_mode') === '1';
+
+  function getActivePin_() {
+    return (localStorage.getItem('bf5_cloud_pin') || '2623').trim();
+  }
+
+  function ensureLockButton_() {
+    var btn = document.getElementById('roleLockBtn');
+    if (btn) return btn;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'roleLockBtn';
+    btn.className = 'role-lock-btn';
+    btn.onclick = window.toggleRoleLockMode;
+    var row1 = document.querySelector('.topbar-row1');
+    if (row1) {
+      var badge = document.getElementById('bf5SyncBadge');
+      if (badge) row1.insertBefore(btn, badge);
+      else row1.appendChild(btn);
+    }
+    return btn;
+  }
+
+  function syncRoleLockUI_() {
+    document.body.classList.toggle('viewer-mode', !isEditMode);
+    var btn = ensureLockButton_();
+    if (!btn) return;
+    if (isEditMode) {
+      btn.className = 'role-lock-btn is-edit';
+      btn.textContent = '🔓 Shift Incharge (Edit)';
+      btn.title = 'Click to lock back into Read-Only Viewer Mode';
+    } else {
+      btn.className = 'role-lock-btn is-viewer';
+      btn.textContent = '🔒 Viewer Mode';
+      btn.title = 'Read-only mode. Click and enter PIN to unlock edits';
+    }
+  }
+
+  function guardEdit_() {
+    if (isEditMode) return true;
+    if (typeof showToast === 'function') showToast('🔒 Read-Only Viewer Mode — click 🔒 Viewer Mode to unlock');
+    return false;
+  }
+
+  window.toggleRoleLockMode = function () {
+    if (isEditMode) {
+      isEditMode = false;
+      sessionStorage.setItem('bf5_edit_mode', '0');
+      syncRoleLockUI_();
+      if (typeof showToast === 'function') showToast('🔒 Locked to Read-Only Viewer Mode');
+      return;
+    }
+    var entered = prompt('Enter Shift Incharge PIN to unlock Edit Mode:');
+    if (entered === null) return;
+    if (entered.trim() === getActivePin_()) {
+      isEditMode = true;
+      sessionStorage.setItem('bf5_edit_mode', '1');
+      syncRoleLockUI_();
+      if (typeof showToast === 'function') showToast('🔓 Edit Mode unlocked');
+    } else {
+      alert('Incorrect PIN. Staying in Read-Only Viewer Mode.');
+    }
+  };
+
+  ['dragstart', 'drop'].forEach(function (evName) {
+    document.addEventListener(evName, function (e) {
+      if (!isEditMode) {
+        e.preventDefault();
+        e.stopPropagation();
+        guardEdit_();
+      }
+    }, true);
+  });
+
+  [
+    'tapS', 'tapU', 'tapRSP', 'tAtt', 'mAll', 'toggleF',
+    'removeFromArea', 'removeDeployed', 'dropToPool',
+    'editRemark', 'saveRemark',
+    'addTask', 'submitAddTask', 'removeTask', 'submitRemoveTask',
+    'setCompliance', 'markAllComplied', 'markAreaComplied',
+    'editComplianceRemark', 'setComplianceReason',
+    'submitAddPerson', 'submitRemovePerson', 'submitAddRSP', 'submitRemoveRSP',
+    'submitAddContract', 'submitRemoveContract', 'submitEditContract'
+  ].forEach(function (fnName) {
+    if (typeof window[fnName] !== 'function') return;
+    var orig = window[fnName];
+    window[fnName] = function () {
+      if (!guardEdit_()) return;
+      return orig.apply(this, arguments);
+    };
+  });
+
+  document.addEventListener('DOMContentLoaded', syncRoleLockUI_);
+})();
+</script>
 </body>
-</html>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+</html>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
