@@ -1485,6 +1485,8 @@ body.hide-rk-card .rpt-nums {
     grid-template-columns: 1fr;
   }
 }
+.topbar-row2 .topnav { flex-shrink: 0; gap: 4px; }
+.topbar-row2 .topnav .topnav-btn { padding: 6px 10px; white-space: nowrap; }
 </style>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#232f3e">
@@ -1541,7 +1543,8 @@ body.hide-rk-card .rpt-nums {
     </div>
     <div class="topnav" id="tnav">
       <button class="topnav-btn back" id="tn-back" onclick="goBack()" style="display:none">← Back</button>
-      <button class="topnav-btn next" id="tn-next" onclick="goNext()">Next →</button>
+  <button class="topnav-btn back" id="tn-send" onclick="shareWA()" title="Send report on WhatsApp">📤 Send</button>
+  <button class="topnav-btn next" id="tn-next" onclick="goNext()">Next →</button>
     </div>
   </div>
 </div>
@@ -9080,6 +9083,40 @@ function triggerLogbookOcr() {
       howTo: 'Click the sync badge to retry queued writes, or keep/overwrite when a conflict prompt appears.'
     });
   });
+})();
+</script>
+<script>
+(function () {
+  function dockHeaderControls_() {
+    var nav = document.getElementById('tnav');
+    var lockBtn = document.getElementById('roleLockBtn');
+    var sendBtn = document.getElementById('tn-send');
+    if (!nav || !lockBtn) return;
+
+    lockBtn.classList.add('topnav-btn', 'back');
+    lockBtn.style.marginLeft = '0';
+    lockBtn.style.whiteSpace = 'nowrap';
+
+    if (sendBtn && lockBtn.nextElementSibling !== sendBtn) {
+      nav.insertBefore(lockBtn, sendBtn);
+    } else if (!sendBtn && lockBtn.parentElement !== nav) {
+      nav.insertBefore(lockBtn, nav.firstChild);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    dockHeaderControls_();
+    setTimeout(dockHeaderControls_, 300);
+  });
+
+  if (typeof window.toggleRoleLockMode === 'function') {
+    var origLock = window.toggleRoleLockMode;
+    window.toggleRoleLockMode = function () {
+      var res = origLock.apply(this, arguments);
+      dockHeaderControls_();
+      return res;
+    };
+  }
 })();
 </script>
 </body>
