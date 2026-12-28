@@ -5113,7 +5113,7 @@ function rebuildWorkforceFromMaster_(){
 async function initApp(){
   let loaded=false;
   // Try fetching from server (works when served via .exe or any http server)
-  if(window.location.protocol.startsWith('http')){
+  if(!IS_GITHUB_PAGES_ && window.location.protocol.startsWith('http')){
     try{
       const [gRes,wRes,tRes]=await Promise.all([
         fetch('data/groups.json'),
@@ -5354,7 +5354,9 @@ if (sess && sess.date === _todayIst) {
   renderS1();
   renderRSP(); // Initialize RSP attendance counts
   renderContract(); // Initialize Contract Supervisor attendance counts
-
+if (typeof window.bf5PullSession === 'function') {
+    await window.bf5PullSession(false);
+  }
   console.log('✅ initApp() completed successfully');
   console.log('   - sW:', sW.length, 'skilled workers');
   console.log('   - uW:', uW.length, 'unskilled workers');
@@ -5391,6 +5393,7 @@ initApp().catch(err => {
 
 // BACKUP: Verify initialization completed after 2 seconds
 setTimeout(() => {
+  if (IS_GITHUB_PAGES_) return;
   if (typeof sW === 'undefined' || !sW || sW.length === 0) {
     console.warn('⚠️ BACKUP CHECK: Worker arrays not initialized! Running emergency fix...');
 
@@ -7982,10 +7985,19 @@ function triggerLogbookOcr() {
       contractOverrides: (typeof contractOverrides !== 'undefined') ? contractOverrides : {}
     };
   }
-  function applySess(s) {
+    function applySess(s) {
     if (!s) return;
-    if (Array.isArray(allW)) allW.forEach(function (w) { if (w && w.name) att[w.name] = true; });
-    if (Array.isArray(s.attendance)) s.attendance.forEach(function (n) { att[n] = false; });
+    if (Array.isArray(s.attendance) && s.attendance.length > 0) {
+      if (Array.isArray(allW)) {
+        allW.forEach(function (w) { if (w && w.name) att[w.name] = true; });
+      }
+      s.attendance.forEach(function (n) {
+        var key = (typeof normalizeMasterName_ === 'function')
+          ? normalizeMasterName_(n)
+          : String(n || '').trim().toUpperCase();
+        att[key] = false;
+      });
+    }
     if (s.extraWorkers) extraWorkers = s.extraWorkers;
     if (s.movedOut) movedOut = s.movedOut;
     if (s.tasksState) tasksState = s.tasksState;
@@ -8050,7 +8062,7 @@ function triggerLogbookOcr() {
   }
   document.addEventListener('DOMContentLoaded', function () {
     ensureBadge();
-    setTimeout(function () { pull(false); }, 1200);
+   window.bf5PullSession = pull;
   });
 })();
 </script>
