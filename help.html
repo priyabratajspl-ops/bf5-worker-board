@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BF-5 Worker Board — Help &amp; User Manual</title>
+  <style>
+    :root { --bg:#eaeded; --card:#fff; --dark:#131921; --mid:#232f3e; --orange:#ff9900; --border:#cbd5e1; --text:#0f172a; --muted:#475569; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); padding-bottom:40px; }
+    .hdr { background:var(--mid); color:#fff; padding:12px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-bottom:3px solid var(--orange); }
+    .hdr h1 { font-size:16px; font-weight:800; color:var(--orange); }
+    .hdr-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn { padding:8px 14px; border-radius:5px; border:1px solid #485769; background:#37475a; color:#fff; font-size:12px; font-weight:700; cursor:pointer; text-decoration:none; }
+    .btn.pri { background:var(--orange); color:var(--dark); border-color:var(--orange); }
+    .wrap { max-width:980px; margin:16px auto; padding:0 12px; display:grid; gap:12px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; }
+    .meta { font-size:12px; color:var(--muted); margin-top:4px; }
+    .item { border-top:1px solid #e2e8f0; padding:12px 0; }
+    .item:first-child { border-top:none; padding-top:0; }
+    .item-head { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+    .badge { font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; }
+    .badge.auto { background:#dbeafe; color:#1e40af; }
+    .search { width:100%; padding:10px 12px; border:1px solid #94a3b8; border-radius:6px; font-size:13px; margin-bottom:10px; }
+    @media print {
+      * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+      .hdr-actions, .search { display:none !important; }
+      body { background:#fff; padding:0; }
+      .card { border:1px solid #94a3b8; box-shadow:none; break-inside:avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div>
+      <h1>📘 BF-5 ELECTRICAL — HELP CENTER &amp; PDF MANUAL</h1>
+      <div class="meta" id="manual-meta" style="color:#cbd5e1">Loading feature registry...</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn pri" onclick="window.print()">🖨 Print / Save PDF Manual</button>
+      <a class="btn" href="./admin.html">⚙ Admin</a>
+      <a class="btn" href="./index.html">← Worker Board</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="card">
+      <input class="search" id="help-search" placeholder="🔍 Search features, steps, sync, OCR, QR links, or troubleshooting..." oninput="renderHelp()">
+      <div id="help-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const FALLBACK_FEATURES = [
+      { id:'step1', title:'Attendance & Freeze', step:'Step 1', category:'Core', summary:'Mark Workers, RSP Supervisors, and Contract Supervisors present/absent, then freeze before alignment.', howTo:'Tap rows to toggle attendance; click Freeze to lock before moving to Board.' },
+      { id:'board', title:'Alignment, RSP & Contract Boards', step:'Steps 2–4', category:'Core', summary:'Drag or tap-to-assign workers and supervisors across BF-5 zones for the active shift.', howTo:'Use search/filter chips; Undo (Ctrl+Z) reverts recent moves.' },
+      { id:'tasks', title:'Daily Tasks & Adhoc Jobs', step:'Step 5', category:'Core', summary:'Review scheduled PM4/inspection jobs and add adhoc tasks (with voice dictation).', howTo:'Expand a zone card, tap + Add Task, and optionally use Mic.' },
+      { id:'share', title:'Summary, WhatsApp, Excel & A4 PDF', step:'Step 6', category:'Export', summary:'Switch Full vs Exceptions-Only PDF mode, toggle RK card, copy/send WhatsApp, or export Excel.', howTo:'Add area remarks by clicking the Remarks cell before printing.' },
+      { id:'compliance', title:'Compliance, Reason Codes & Gemini OCR', step:'Step 7', category:'Compliance', summary:'Mark tasks Complied, In Progress, or Missed; attach reason codes/remarks; scan logbook photos.', howTo:'Configure GEMINI_API_KEY in Admin/Sync settings, then scan or paste lines.' },
+      { id:'sync', title:'Offline Queue, Conflict Guard & Cloud Sync', step:'Global', category:'Sync', summary:'Buffers failed saveSession/saveHistory writes in bf5_sync_queue, replays on reconnect, and guards updatedAt conflicts.', howTo:'Keep Cloud URL and PIN matching across laptop and mobile.' },
+      { id:'admin', title:'User-Friendly Task Schedule Admin', step:'Admin', category:'Admin', summary:'Add, edit, copy, filter, and delete schedule rules via form instead of raw JSON.', howTo:'Open Admin, update rules, pull/push master with Cloud, then Refresh on Board.' }
+    ];
+
+    function loadFeatures() {
+      const merged = [...FALLBACK_FEATURES];
+      const seen = new Set(merged.map(f => f.id));
+      try {
+        const custom = JSON.parse(localStorage.getItem('bf5_help_features') || '[]');
+        if (Array.isArray(custom)) {
+          custom.forEach(f => {
+            if (f && f.id && !seen.has(f.id)) {
+              seen.add(f.id);
+              merged.push({ ...f, auto: true });
+            }
+          });
+        }
+      } catch (e) {}
+      return merged;
+    }
+
+    function renderHelp() {
+      const q = (document.getElementById('help-search').value || '').trim().toLowerCase();
+      const items = loadFeatures().filter(f => !q || JSON.stringify(f).toLowerCase().includes(q));
+      document.getElementById('manual-meta').textContent =
+        `${items.length} documented feature(s) • Auto-syncs with bf5_help_features • Generated ${new Date().toLocaleDateString('en-IN')}`;
+      document.getElementById('help-list').innerHTML = items.map(f => `
+        <div class="item">
+          <div class="item-head">
+            <strong>${f.title}</strong>
+            <span>
+              <span class="badge">${f.step || 'General'}</span>
+              ${f.auto ? '<span class="badge auto">AUTO-ADDED</span>' : ''}
+            </span>
+          </div>
+          <div style="font-size:13px;margin-bottom:4px">${f.summary || ''}</div>
+          <div class="meta"><b>How to use:</b> ${f.howTo || ''}</div>
+        </div>
+      `).join('') || '<div class="meta">No matching help entries.</div>';
+    }
+
+    renderHelp();
+  </script>
+</body>
+</html>
