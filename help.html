@@ -1,104 +1,340 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BF-5 Worker Board — Help &amp; User Manual</title>
-  <style>
-    :root { --bg:#eaeded; --card:#fff; --dark:#131921; --mid:#232f3e; --orange:#ff9900; --border:#cbd5e1; --text:#0f172a; --muted:#475569; }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); padding-bottom:40px; }
-    .hdr { background:var(--mid); color:#fff; padding:12px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-bottom:3px solid var(--orange); }
-    .hdr h1 { font-size:16px; font-weight:800; color:var(--orange); }
-    .hdr-actions { display:flex; gap:8px; flex-wrap:wrap; }
-    .btn { padding:8px 14px; border-radius:5px; border:1px solid #485769; background:#37475a; color:#fff; font-size:12px; font-weight:700; cursor:pointer; text-decoration:none; }
-    .btn.pri { background:var(--orange); color:var(--dark); border-color:var(--orange); }
-    .wrap { max-width:980px; margin:16px auto; padding:0 12px; display:grid; gap:12px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; }
-    .meta { font-size:12px; color:var(--muted); margin-top:4px; }
-    .item { border-top:1px solid #e2e8f0; padding:12px 0; }
-    .item:first-child { border-top:none; padding-top:0; }
-    .item-head { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
-    .badge { font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; }
-    .badge.auto { background:#dbeafe; color:#1e40af; }
-    .search { width:100%; padding:10px 12px; border:1px solid #94a3b8; border-radius:6px; font-size:13px; margin-bottom:10px; }
-    @media print {
-      * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
-      .hdr-actions, .search { display:none !important; }
-      body { background:#fff; padding:0; }
-      .card { border:1px solid #94a3b8; box-shadow:none; break-inside:avoid; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BF-5 Electrical (G Shift) — Detailed Operations &amp; User Manual</title>
+<style>
+  :root {
+    --ink: #0f172a;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --bg: #eef2f6;
+    --card: #ffffff;
+    --navy: #131921;
+    --slate: #232f3e;
+    --accent: #ff9900;
+    --accent-soft: #fff7ed;
+    --blue: #1d4ed8;
+    --green: #166534;
+    --red: #991b1b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.62;
+    font-size: 14px;
+  }
+  .doc-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--slate);
+    color: #fff;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.22);
+  }
+  .doc-toolbar strong { color: var(--accent); font-size: 14px; }
+  .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: none;
+    border-radius: 5px;
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-print { background: var(--accent); color: var(--navy); }
+  .btn-back { background: #37475a; color: #fff; }
+  .manual { max-width: 980px; margin: 20px auto 56px; padding: 0 14px; }
+  .page {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 34px 38px;
+    margin-bottom: 22px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.05);
+  }
+  .cover {
+    background: linear-gradient(155deg, var(--navy) 0%, var(--slate) 60%, #37475a 100%);
+    color: #fff;
+    border: none;
+    padding: 56px 46px;
+  }
+  .cover-tag {
+    display: inline-block;
+    background: var(--accent);
+    color: var(--navy);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: .8px;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 4px;
+    margin-bottom: 18px;
+  }
+  .cover h1 { font-size: 34px; line-height: 1.18; margin-bottom: 14px; }
+  .cover p { color: #cbd5e1; font-size: 15.5px; max-width: 720px; margin-bottom: 28px; }
+  .cover-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .cover-box {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 6px;
+    padding: 13px 15px;
+  }
+  .cover-box .k { font-size: 10px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  .cover-box .v { font-size: 13.5px; font-weight: 600; margin-top: 4px; }
+  h2 {
+    font-size: 21px;
+    color: var(--navy);
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 6px;
+    margin-bottom: 14px;
+  }
+  h3 { font-size: 15.5px; color: var(--slate); margin: 18px 0 7px; }
+  p { margin-bottom: 11px; }
+  ul, ol { margin: 6px 0 13px 24px; }
+  li { margin-bottom: 6px; }
+  code {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+    color: #0f172a;
+  }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    padding: 12px 15px;
+    border-radius: 4px;
+    margin: 13px 0;
+    font-size: 13px;
+  }
+  .callout.info { background: #eff6ff; border-left-color: var(--blue); }
+  .callout.warn { background: #fef2f2; border-left-color: var(--red); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+    font-size: 12.5px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: var(--slate); color: #fff; font-size: 11.5px; text-transform: uppercase; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .toc-list { list-style: none; margin-left: 0; }
+  .toc-list li {
+    padding: 8px 10px;
+    border-bottom: 1px dashed var(--border);
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+  .toc-list a { color: var(--blue); text-decoration: none; }
+  .page-break { page-break-before: always; break-before: page; }
+  @media print {
+    body { background: #fff; font-size: 10.5px; }
+    .doc-toolbar { display: none; }
+    .manual { max-width: 100%; margin: 0; padding: 0; }
+    .page {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      margin: 0;
+      padding: 12px 16px;
     }
-  </style>
+    .page.cover { border-radius: 0; }
+  }
+</style>
 </head>
 <body>
-  <div class="hdr">
-    <div>
-      <h1>📘 BF-5 ELECTRICAL — HELP CENTER &amp; PDF MANUAL</h1>
-      <div class="meta" id="manual-meta" style="color:#cbd5e1">Loading feature registry...</div>
-    </div>
-    <div class="hdr-actions">
-      <button class="btn pri" onclick="window.print()">🖨 Print / Save PDF Manual</button>
-      <a class="btn" href="./admin.html">⚙ Admin</a>
-      <a class="btn" href="./index.html">← Worker Board</a>
-    </div>
+
+<div class="doc-toolbar">
+  <strong>BF-5 ELECTRICAL (G SHIFT) — DETAILED OPERATOR MANUAL</strong>
+  <div class="toolbar-actions">
+    <a class="btn btn-back" href="./index.html">← Back to Board</a>
+    <button class="btn btn-print" onclick="window.print()">🖨 Print / Save PDF</button>
   </div>
+</div>
 
-  <div class="wrap">
-    <div class="card">
-      <input class="search" id="help-search" placeholder="🔍 Search features, steps, sync, OCR, QR links, or troubleshooting..." oninput="renderHelp()">
-      <div id="help-list"></div>
+<div class="manual">
+
+  <section class="page cover">
+    <div class="cover-tag">SAIL – Rourkela Steel Plant • Blast Furnace-5 Electrical</div>
+    <h1>BF-5 Worker Board &amp; Compliance Manual</h1>
+    <p>Comprehensive shift-floor reference for Shift Incharges, RSP Supervisors, Contract Supervisors, and Automation/Electrical Engineers covering G Shift attendance, redeployment, task editing, compliance tracking, cloud sync, QR portal links, and A4 logbook reporting.</p>
+    <div class="cover-grid">
+      <div class="cover-box"><div class="k">Department</div><div class="v">BF-5 Electrical (G Shift)</div></div>
+      <div class="cover-box"><div class="k">Hosting</div><div class="v">GitHub Pages + Apps Script</div></div>
+      <div class="cover-box"><div class="k">Workflow</div><div class="v">7-Step End-to-End Board</div></div>
+      <div class="cover-box"><div class="k">Exports</div><div class="v">WhatsApp, XLSX/CSV, A4 PDF</div></div>
     </div>
-  </div>
+  </section>
 
-  <script>
-    const FALLBACK_FEATURES = [
-      { id:'step1', title:'Attendance & Freeze', step:'Step 1', category:'Core', summary:'Mark Workers, RSP Supervisors, and Contract Supervisors present/absent, then freeze before alignment.', howTo:'Tap rows to toggle attendance; click Freeze to lock before moving to Board.' },
-      { id:'board', title:'Alignment, RSP & Contract Boards', step:'Steps 2–4', category:'Core', summary:'Drag or tap-to-assign workers and supervisors across BF-5 zones for the active shift.', howTo:'Use search/filter chips; Undo (Ctrl+Z) reverts recent moves.' },
-      { id:'tasks', title:'Daily Tasks & Adhoc Jobs', step:'Step 5', category:'Core', summary:'Review scheduled PM4/inspection jobs and add adhoc tasks (with voice dictation).', howTo:'Expand a zone card, tap + Add Task, and optionally use Mic.' },
-      { id:'share', title:'Summary, WhatsApp, Excel & A4 PDF', step:'Step 6', category:'Export', summary:'Switch Full vs Exceptions-Only PDF mode, toggle RK card, copy/send WhatsApp, or export Excel.', howTo:'Add area remarks by clicking the Remarks cell before printing.' },
-      { id:'compliance', title:'Compliance, Reason Codes & Gemini OCR', step:'Step 7', category:'Compliance', summary:'Mark tasks Complied, In Progress, or Missed; attach reason codes/remarks; scan logbook photos.', howTo:'Configure GEMINI_API_KEY in Admin/Sync settings, then scan or paste lines.' },
-      { id:'sync', title:'Offline Queue, Conflict Guard & Cloud Sync', step:'Global', category:'Sync', summary:'Buffers failed saveSession/saveHistory writes in bf5_sync_queue, replays on reconnect, and guards updatedAt conflicts.', howTo:'Keep Cloud URL and PIN matching across laptop and mobile.' },
-      { id:'admin', title:'User-Friendly Task Schedule Admin', step:'Admin', category:'Admin', summary:'Add, edit, copy, filter, and delete schedule rules via form instead of raw JSON.', howTo:'Open Admin, update rules, pull/push master with Cloud, then Refresh on Board.' }
-    ];
+  <section class="page page-break" id="toc">
+    <h2>Table of Contents</h2>
+    <ul class="toc-list">
+      <li><a href="#sec1">1. Architecture, Runtime Modes &amp; Data Lifecycle</a><span>Sec 1</span></li>
+      <li><a href="#sec2">2. Security Model: Cloud PIN, Admin Gate, Viewer Mode &amp; Auto-Lock</a><span>Sec 2</span></li>
+      <li><a href="#sec3">3. Date Switcher, Planning Mode &amp; Backfill Protection</a><span>Sec 3</span></li>
+      <li><a href="#sec4">4. Step 1 — Attendance, Freezing &amp; Roster CRUD</a><span>Sec 4</span></li>
+      <li><a href="#sec5">5. Org Chart Mappings &amp; Dynamic Name Aliases</a><span>Sec 5</span></li>
+      <li><a href="#sec6">6. Step 2 — Alignment Board, Gaps, Undo &amp; Task Popup Editing</a><span>Sec 6</span></li>
+      <li><a href="#sec7">7. Steps 3 &amp; 4 — RSP &amp; Contract Supervisor Boards</a><span>Sec 7</span></li>
+      <li><a href="#sec8">8. Step 5 — Daily Tasks, Adhoc Jobs, Voice Dictation &amp; Escalations</a><span>Sec 8</span></li>
+      <li><a href="#sec9">9. Step 6 — Summary, QR Deep Links, Remarks, Exports &amp; A4 PDF</a><span>Sec 9</span></li>
+      <li><a href="#sec10">10. Step 7 — Compliance, Reason Codes, Gemini OCR &amp; Mobile Polish</a><span>Sec 10</span></li>
+      <li><a href="#sec11">11. History Archives, 7-Day Backlog &amp; Analytics</a><span>Sec 11</span></li>
+      <li><a href="#sec12">12. Offline Queue, Conflict Guard, Backup/Restore &amp; Shift SOP</a><span>Sec 12</span></li>
+    </ul>
+  </section>
 
-    function loadFeatures() {
-      const merged = [...FALLBACK_FEATURES];
-      const seen = new Set(merged.map(f => f.id));
-      try {
-        const custom = JSON.parse(localStorage.getItem('bf5_help_features') || '[]');
-        if (Array.isArray(custom)) {
-          custom.forEach(f => {
-            if (f && f.id && !seen.has(f.id)) {
-              seen.add(f.id);
-              merged.push({ ...f, auto: true });
-            }
-          });
-        }
-      } catch (e) {}
-      return merged;
-    }
+  <section class="page page-break" id="sec1">
+    <h2>1. Architecture, Runtime Modes &amp; Data Lifecycle</h2>
+    <p>The BF-5 Electrical application is organized around <code>index.html</code> (the 7-step operational board), <code>admin.html</code> (master schedule administration), and <code>help.html</code> (this manual). It is engineered to avoid broken relative fetches on static hosting while preserving local and cloud continuity.</p>
+    <table>
+      <thead><tr><th>Runtime Mode</th><th>Detection Rule</th><th>Persistence &amp; Fetch Behavior</th></tr></thead>
+      <tbody>
+        <tr><td><strong>GitHub Pages</strong></td><td><code>IS_GITHUB_PAGES_</code> (<code>*.github.io</code>)</td><td>Skips <code>data/*.json</code> and <code>/api/*</code> fetches to avoid 404s; reads Cloud API, <code>localStorage</code>, and <code>EMBEDDED_MASTER_DATA_</code>.</td></tr>
+        <tr><td><strong>Local API</strong></td><td><code>USE_LOCAL_API_</code> (HTTP, no cloud URL)</td><td>Persists sessions and history through <code>/api/session/save</code>, <code>/api/history/save</code>, and <code>/api/workers/save</code>.</td></tr>
+        <tr><td><strong>Cloud Sync</strong></td><td><code>bf5_cloud_url</code> + <code>bf5_cloud_pin</code></td><td>Syncs sessions, history records, Drive backups, and PDF payloads via Google Apps Script.</td></tr>
+      </tbody>
+    </table>
+    <h3>Initialization Order</h3>
+    <ol>
+      <li>Load master groups, workers, and tasks from the active mode and normalize names via <code>syncWorkersWithMaster_()</code>.</li>
+      <li>Build <code>areasData</code>, <code>sW</code>, <code>uW</code>, <code>poolW</code>, and <code>allW</code>, and apply <code>applyMechanicalRiggingSplit_()</code> so Mechanical Rigging Group 1 and Group 2 stay aligned.</li>
+      <li>Render Step 1 (<code>renderS1()</code>), RSP counts (<code>renderRSP()</code>), and Contract Supervisor counts (<code>renderContract()</code>).</li>
+      <li>Await <code>window.bf5PullSession(false)</code> when defined so cloud attendance and deployments hydrate cleanly after initial paint.</li>
+    </ol>
+  </section>
 
-    function renderHelp() {
-      const q = (document.getElementById('help-search').value || '').trim().toLowerCase();
-      const items = loadFeatures().filter(f => !q || JSON.stringify(f).toLowerCase().includes(q));
-      document.getElementById('manual-meta').textContent =
-        `${items.length} documented feature(s) • Auto-syncs with bf5_help_features • Generated ${new Date().toLocaleDateString('en-IN')}`;
-      document.getElementById('help-list').innerHTML = items.map(f => `
-        <div class="item">
-          <div class="item-head">
-            <strong>${f.title}</strong>
-            <span>
-              <span class="badge">${f.step || 'General'}</span>
-              ${f.auto ? '<span class="badge auto">AUTO-ADDED</span>' : ''}
-            </span>
-          </div>
-          <div style="font-size:13px;margin-bottom:4px">${f.summary || ''}</div>
-          <div class="meta"><b>How to use:</b> ${f.howTo || ''}</div>
-        </div>
-      `).join('') || '<div class="meta">No matching help entries.</div>';
-    }
+  <section class="page page-break" id="sec2">
+    <h2>2. Security Model: Cloud PIN, Admin Gate, Viewer Mode &amp; Auto-Lock</h2>
+    <h3>2.1 Admin Button PIN Gate</h3>
+    <p>Clicking <strong>⚙ Admin</strong> (or <strong>⋯ More → Admin</strong>) executes <code>openAdminPage_()</code>. It reads <code>CLOUD_CONFIG_.pin</code>, falls back to <code>localStorage.getItem('bf5_cloud_pin')</code>, and defaults to <code>2623</code> if unset. Every click prompts for the PIN before opening <code>./admin.html</code>.</p>
+    <div class="callout warn"><strong>Operational Caveat:</strong> Client-side PIN checks protect against accidental or casual schedule edits on shared shop-floor terminals; they do not replace server-side authentication on static GitHub Pages files.</div>
+    <h3>2.2 Viewer Mode &amp; Role Guard</h3>
+    <p>By default, <code>viewer-mode</code> is active until unlocked with the PIN in <code>sessionStorage</code>. The guard wraps mutation functions (<code>tapS</code>, <code>tapU</code>, <code>tapRSP</code>, <code>tAtt</code>, <code>mAll</code>, <code>toggleF</code>, board removals, remarks, <code>addTask</code>, <code>submitAddTask</code>, <code>editTask</code>, <code>submitEditTask</code>, <code>removeTask</code>, <code>submitRemoveTask</code>, compliance toggles, and roster CRUD) and intercepts <code>dragstart</code>/<code>drop</code>.</p>
+    <h3>2.3 30-Minute Idle Auto-Save &amp; Auto-Lock</h3>
+    <p>Pointer, keyboard, touch, scroll, and input events reset a 30-minute timer. On expiry, the app attempts local/session save and returns to Viewer Mode so unattended screens do not remain editable.</p>
+  </section>
 
-    renderHelp();
-  </script>
+  <section class="page page-break" id="sec3">
+    <h2>3. Date Switcher, Planning Mode &amp; Backfill Protection</h2>
+    <p>Use <strong>Today</strong>, <strong>Tomorrow</strong>, or the date input to switch <code>planDateObj</code> and recalculate G Shift tasks. Whenever the selected date is not today, <code>#planBanner</code> stays visible.</p>
+    <ul>
+      <li><strong>Backfill Guard:</strong> Past dates automatically activate Backfill Mode (<code>📚 Backfill: ON</code>), blocking live MacroDroid supervisor WhatsApp and Group PDF webhooks so historical edits cannot trigger shop-floor alerts.</li>
+      <li><strong>Historical Snapshot Recall:</strong> Selecting a past date with saved history can restore <code>tasksState</code> (including adhoc tags), deployed chips, and compliance statuses for review.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec4">
+    <h2>4. Step 1 — Attendance, Freezing &amp; Roster CRUD</h2>
+    <ul>
+      <li><strong>Tabs:</strong> <em>Workers</em> (Skilled vs. Helpers + Pool), <em>RSP Supervisors</em>, and <em>Contract Supervisors</em>.</li>
+      <li><strong>Search &amp; Bulk Marks:</strong> Filter by name with <code>#si</code>, or mark all present/absent in the active tab.</li>
+      <li><strong>Helper Highlighting:</strong> Tapping a Skilled worker briefly highlights its linked helpers so absent-lead impacts are obvious.</li>
+      <li><strong>Freeze Lock:</strong> Tap <strong>🔓 Freeze</strong> to lock attendance before opening Steps 2–7; unfreeze only when revising attendance.</li>
+      <li><strong>Add / Remove:</strong> Add or remove Skilled, Unskilled, RSP, or Contract supervisors via their respective modals; contract supervisors support multi-group chip editing.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec5">
+    <h2>5. Org Chart Mappings &amp; Dynamic Name Aliases</h2>
+    <p><strong>👁 Mappings</strong> opens the full-screen org chart (<code>#mappingsPage</code>) showing supervisors, skilled leads, helpers, and pool workers per group with drag-and-drop reassignment.</p>
+    <p><strong>🗂 Aliases</strong> manages <code>WM_NAME_ALIASES_</code> so roster variants map to canonical <code>WORKFORCE_MASTER_MAP</code> entries—including <code>MD REHMAN</code>, <code>BUDHURAM BHUMIZ</code>, <code>MANISH SOY</code>, <code>CHITRA TANTY</code>, and <code>KATRINA KANDULANA</code>. If an older browser cache holds stale aliases, click <em>Reset Defaults</em> and then <em>Apply &amp; Refresh Roster</em>.</p>
+  </section>
+
+  <section class="page page-break" id="sec6">
+    <h2>6. Step 2 — Alignment Board, Gaps, Undo &amp; Task Popup Editing</h2>
+    <ul>
+      <li><strong>Card States:</strong> Cards highlight <code>critical</code> (no present Skilled), <code>hasGap</code> (staffing shortfall), or <code>empty</code> (no workers present/remaining).</li>
+      <li><strong>Drag &amp; Undo:</strong> Drag chips between cards or back to the pool tray. <strong>↩ Undo</strong> (<code>Ctrl+Z</code>) keeps up to 20 snapshots of <code>extraWorkers</code> and <code>movedOut</code>.</li>
+      <li><strong>Task Popup Actions:</strong> Clicking a card's task badge opens <code>.task-popup</code> with <strong>+ Add Task</strong>, <strong>✎ Edit</strong>, and <strong>− Remove</strong>.</li>
+      <li><strong>Edit Task Integrity:</strong> <code>submitEditTask()</code> updates the task text, marks the edited item <code>adhoc: true</code>, and records the prior scheduled job name in <code>skippedScheduledTasks</code> (when changed) so auto-merge will not re-add the old duplicate.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec7">
+    <h2>7. Steps 3 &amp; 4 — RSP &amp; Contract Supervisor Boards</h2>
+    <ul>
+      <li><strong>Step 3 (RSP Supervisor Board):</strong> Dragging an RSP supervisor onto a group adds a daily override in <code>rspOverrides</code> (supporting multi-group coverage for today without editing master group IDs). Clicking a chip's <code>✕</code> removes that single group assignment.</li>
+      <li><strong>Step 4 (Contract Supervisor Board):</strong> Supports multi-group daily assignments via <code>contractOverrides</code>, displaying active group counts on pool chips and <code>📍</code> markers on overridden assignments.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec8">
+    <h2>8. Step 5 — Daily Tasks, Adhoc Jobs, Voice Dictation &amp; Escalations</h2>
+    <ul>
+      <li><strong>Schedule Filtering:</strong> <code>getTodaysTasks()</code> matches weekday, <code>frequency</code> (<code>1</code>, <code>2</code>, <code>4</code>), and week-of-month (5th week maps to Week 4).</li>
+      <li><strong>Controls:</strong> Expand any accordion card to view scheduled and <code>ADHOC</code> tasks, or use <strong>+ Add Task</strong>, <strong>✎ Edit Task</strong>, and <strong>− Remove Task</strong>.</li>
+      <li><strong>Voice Dictation:</strong> Use <code>🎤 Mic</code> (Web Speech API <code>en-IN</code> where supported) or Android Gboard microphone for hands-free entry.</li>
+      <li><strong>3-Day Escalations:</strong> Scans up to 7 days of compliance records and appends <code>🚨 Nd ESC</code> badges to tasks repeatedly missed or in progress.</li>
+      <li><strong>Carryover:</strong> <em>↳ Pull Pending/Missed Tasks</em> appends open items as adhoc carryover entries.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec9">
+    <h2>9. Step 6 — Share, QR Deep Links, Remarks, Exports &amp; A4 PDF</h2>
+    <ul>
+      <li><strong>KPI Grid:</strong> Shows Present, Absent, Deployed, RK Enterprises (<code>👁 Hide RK</code> toggleable), PTECH, and Total with <code>S / SS / U</code> breakdowns.</li>
+      <li><strong>Table Ordering &amp; QR Links:</strong> Rows sort by <code>PDF_LOGBOOK_ORDER</code>, highlight new adhoc jobs, show present RSP/Contract supervisors, populate deduplicated QR portal deep links, and support click-to-edit remarks.</li>
+      <li><strong>Export &amp; Print Modes:</strong> Supports WhatsApp dispatch (using stored <code>waNumbers</code>), clipboard copy, styled <code>.xlsx</code> (SheetJS) / CSV fallback, A4 Landscape printing (<code>Full Logbook Sheet</code> or <code>Exceptions Only</code>), MacroDroid webhooks, and Google Drive PDF upload.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec10">
+    <h2>10. Step 7 — Compliance, Reason Codes, Gemini OCR &amp; Mobile Polish</h2>
+    <ul>
+      <li><strong>Status Toggles:</strong> Mark each row <strong>✓ Complied</strong>, <strong>⏳ In Progress</strong>, or <strong>✗ Missed</strong>, or use <strong>✓ Mark All</strong> per group or globally.</li>
+      <li><strong>Root-Cause Codes &amp; Remarks:</strong> Open items display <code>REASON_CODES_</code> (Manpower Shortage, Time Shortage, Spare Unavailable, Permit/Shutdown Delay, Carried to Next Shift, Equipment/Tool Fault, Weather/Site Access), and every row includes a <strong>💬 Remark</strong> button.</li>
+      <li><strong>Mobile Layout (&lt;= 768px):</strong> <code>#v7 .comp-summary</code> switches to a 3-column grid with a full-width progress bar, and <code>#v7 .comp-item</code> stacks vertically so status toggles and the Remark button stay visible without horizontal clipping.</li>
+      <li><strong>Gemini Photo OCR:</strong> Sends a logbook photo to <code>gemini-2.5-flash</code> using <code>bf5_gemini_key</code> and opens <code>#ocrReviewModal</code> for area, task, and status verification before applying.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec11">
+    <h2>11. History Archives, 7-Day Backlog &amp; Analytics</h2>
+    <ul>
+      <li><strong>📖 History:</strong> Browse saved dates and switch between <em>Worker → Group</em>, <em>Area → Tasks</em>, and <em>Compliance</em> (with reason codes and remarks).</li>
+      <li><strong>🔁 Backlog (7d):</strong> Filter all open items or <code>3d+ Escalated</code> items and add them to today's tasks as <code>[CARRY-FWD]</code>.</li>
+      <li><strong>📊 Analytics:</strong> Inspect 7-day and 30-day execution trend SVGs, status donuts, zone compliance bars, RK vs. PTECH man-days, top-10 repeat faults, absenteeism heatmaps, and rotation summaries.</li>
+    </ul>
+  </section>
+
+  <section class="page page-break" id="sec12">
+    <h2>12. Offline Queue, Conflict Guard, Backup/Restore &amp; Shift SOP</h2>
+    <table>
+      <thead><tr><th>Shift Phase</th><th>Checklist</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Start of Shift</strong></td><td>Confirm aliases/roster → mark attendance → Freeze → check RSP/Contract boards → verify tasks &amp; 3d escalations.</td></tr>
+        <tr><td><strong>During Shift</strong></td><td>Reassign gaps on Alignment Board → add/edit adhoc jobs → update area remarks.</td></tr>
+        <tr><td><strong>End of Shift</strong></td><td>Record Step 7 compliance, reason codes &amp; remarks → Save Day → export WhatsApp/XLSX/A4 PDF → download JSON or run Drive backup.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout info"><strong>Queue &amp; Conflict Handling:</strong> Offline <code>saveSession</code> and <code>saveHistory</code> writes queue in <code>bf5_sync_queue</code> (up to 8 retries) and replay on reconnect. Before pushing, <code>updatedAt</code> and <code>deviceId</code> are checked to warn on concurrent edits from another device.</div>
+  </section>
+
+</div>
 </body>
 </html>
