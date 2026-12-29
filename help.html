@@ -210,7 +210,7 @@
 
   <section class="page page-break" id="sec1">
     <h2>1. Architecture, Runtime Modes &amp; Data Lifecycle</h2>
-    <p>The BF-5 Electrical application is organized around <code>index.html</code> (the 7-step operational board), <code>admin.html</code> (master schedule administration), and <code>help.html</code> (this manual). It is engineered to avoid broken relative fetches on static hosting while preserving local and cloud continuity.</p>
+    <p>The BF-5 Electrical application is organized around <code>index.html</code> (the 7-step operational board), <code>admin.html</code> (master schedule administration, using the corrected <code>*</code> box-sizing reset and comma-separated job deduplication), and <code>help.html</code> (this manual, placed at the repository root so <code>./help.html</code> resolves without 404s). It is engineered to avoid broken relative fetches on static hosting while preserving local and cloud continuity.</p>
     <table>
       <thead><tr><th>Runtime Mode</th><th>Detection Rule</th><th>Persistence &amp; Fetch Behavior</th></tr></thead>
       <tbody>
@@ -244,7 +244,7 @@
     <p>Use <strong>Today</strong>, <strong>Tomorrow</strong>, or the date input to switch <code>planDateObj</code> and recalculate G Shift tasks. Whenever the selected date is not today, <code>#planBanner</code> stays visible.</p>
     <ul>
       <li><strong>Backfill Guard:</strong> Past dates automatically activate Backfill Mode (<code>📚 Backfill: ON</code>), blocking live MacroDroid supervisor WhatsApp and Group PDF webhooks so historical edits cannot trigger shop-floor alerts.</li>
-      <li><strong>Historical Snapshot Recall:</strong> Selecting a past date with saved history can restore <code>tasksState</code> (including adhoc tags), deployed chips, and compliance statuses for review.</li>
+      <li><strong>Historical Snapshot Recall:</strong> Selecting a past date with saved history recalls <code>areaTasks</code> (including <code>adhoc</code> flags), deployed chips, compliance status, reason codes, and remarks via <code>applyHistorySnapshotToBoard_()</code>, and opens Step 6 in a read-friendly review state.</li>
     </ul>
   </section>
 
@@ -287,7 +287,7 @@
     <h2>8. Step 5 — Daily Tasks, Adhoc Jobs, Voice Dictation &amp; Escalations</h2>
     <ul>
       <li><strong>Schedule Filtering:</strong> <code>getTodaysTasks()</code> matches weekday, <code>frequency</code> (<code>1</code>, <code>2</code>, <code>4</code>), and week-of-month (5th week maps to Week 4).</li>
-      <li><strong>Controls:</strong> Expand any accordion card to view scheduled and <code>ADHOC</code> tasks, or use <strong>+ Add Task</strong>, <strong>✎ Edit Task</strong>, and <strong>− Remove Task</strong>.</li>
+      <li><strong>Deduplication &amp; Controls:</strong> Expand any accordion card to view scheduled and <code>ADHOC</code> tasks, or use <strong>+ Add Task</strong>, <strong>✎ Edit Task</strong>, and <strong>− Remove Task</strong>. Duplicate job entries (such as overlapping PCM rules) are automatically deduplicated via <code>dedupeAreaTasks_()</code> during master refresh, session restore, history saves, and report rendering, and via <code>dedupeJobsText()</code> when saving rules in <code>admin.html</code>.</li>
       <li><strong>Voice Dictation:</strong> Use <code>🎤 Mic</code> (Web Speech API <code>en-IN</code> where supported) or Android Gboard microphone for hands-free entry.</li>
       <li><strong>3-Day Escalations:</strong> Scans up to 7 days of compliance records and appends <code>🚨 Nd ESC</code> badges to tasks repeatedly missed or in progress.</li>
       <li><strong>Carryover:</strong> <em>↳ Pull Pending/Missed Tasks</em> appends open items as adhoc carryover entries.</li>
@@ -298,7 +298,7 @@
     <h2>9. Step 6 — Share, QR Deep Links, Remarks, Exports &amp; A4 PDF</h2>
     <ul>
       <li><strong>KPI Grid:</strong> Shows Present, Absent, Deployed, RK Enterprises (<code>👁 Hide RK</code> toggleable), PTECH, and Total with <code>S / SS / U</code> breakdowns.</li>
-      <li><strong>Table Ordering &amp; QR Links:</strong> Rows sort by <code>PDF_LOGBOOK_ORDER</code>, highlight new adhoc jobs, show present RSP/Contract supervisors, populate deduplicated QR portal deep links, and support click-to-edit remarks.</li>
+      <li><strong>19-Group Order &amp; QR Links:</strong> Rows normalize and sort by the exact 19-group sequence (<code>HOUSE KEEPING GROUP 1</code>, <code>HOUSE KEEPING GROUP 2</code>, <code>BF-5 LAB</code>, <code>STORE KEEPING &amp; MOTOR TESTING</code>, <code>S/H LIGHTING</code>, <code>C/H LIGHTING</code>, <code>PCM GROUP</code>, <code>MECHANICAL RIGGING GROUP 1</code>, <code>MECHANICAL RIGGING GROUP 2</code>, <code>FABRICATION GROUP 1</code>, <code>FABRICATION GROUP 2</code>, <code>FABRICATION GROUP 3</code>, <code>STOCKHOUSE GROUP 1</code>, <code>STOCKHOUSE GROUP 2</code>, <code>CRANE GROUP</code>, <code>BLT STOVE PH GROUP</code>, <code>PCI GROUP</code>, <code>ETP ESP GROUP</code>, <code>SGP CABLE GALLERY GROUP</code>) across Step 6 PDFs, Google Drive PDFs, and <code>Daily_Assignments</code> sheet sync. Rows also deduplicate task text, highlight new adhoc jobs, show present RSP/Contract supervisors, populate deduplicated QR portal deep links, and support click-to-edit remarks.</li>
       <li><strong>Export &amp; Print Modes:</strong> Supports WhatsApp dispatch (using stored <code>waNumbers</code>), clipboard copy, styled <code>.xlsx</code> (SheetJS) / CSV fallback, A4 Landscape printing (<code>Full Logbook Sheet</code> or <code>Exceptions Only</code>), MacroDroid webhooks, and Google Drive PDF upload.</li>
     </ul>
   </section>
