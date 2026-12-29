@@ -2255,7 +2255,7 @@ async function saveHistory(){
   // Build compliance record
   const complianceRecord=[];
   getAllAreas().forEach(a=>{
-    const tasks=tasksState[a.id]||[];
+    const tasks = dedupeAreaTasks_(tasksState[a.id] || []);
     tasks.forEach((t,i)=>{
       const key=a.id+'-'+i;
       const state=complianceState[key];
@@ -4151,7 +4151,7 @@ const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP
     // Skip area only if no workers at all are assigned here
     if(!skilledPresent.length && !helpers.length && !extras.length) return;
     rowNum++;
-    const tasks=tasksState[a.id]||[];
+   const tasks = dedupeAreaTasks_(tasksState[a.id] || []);
 
     h+=`<tr>`;
     h+=`<td style="text-align:center;font-weight:700;color:var(--amz-muted)">${rowNum}</td>`;
@@ -4470,6 +4470,19 @@ let openCards={};
 let skippedScheduledTasks={}; // NEW: Track user-deleted scheduled tasks {areaId: [taskNames]}
 let areaRemarks={}; // NEW: Area-specific remarks {areaId: "remark text"}
 
+function dedupeAreaTasks_(list) {
+  const seen = new Map();
+  (list || []).forEach(t => {
+    if (!t || !t.name) return;
+    const key = String(t.name).trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!seen.has(key)) {
+      seen.set(key, { name: String(t.name).trim(), adhoc: !!t.adhoc });
+    } else if (t.adhoc) {
+      seen.get(key).adhoc = true;
+    }
+  });
+  return Array.from(seen.values());
+}
 function initTasks(){
   tasksState={};
   getAllAreas().forEach(a=>{
@@ -5154,6 +5167,9 @@ async function refreshTasksFromMaster(){
     });
 
     applyMechanicalRiggingSplit_();
+    Object.keys(tasksState).forEach(k => {
+  tasksState[k] = dedupeAreaTasks_(tasksState[k]);
+});
 
     const newScheduledCount=Object.values(freshScheduled).flat().length;
 
@@ -5433,6 +5449,9 @@ if (sess && sess.date === _todayIst) {
             }, 1000);
           }
         }
+        Object.keys(tasksState).forEach(k => {
+  tasksState[k] = dedupeAreaTasks_(tasksState[k]);
+});
         // Restore custom areas
         if(sess.customAreas) customAreas=sess.customAreas;
         if(sess.frozen) frozen=sess.frozen;

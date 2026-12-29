@@ -6,7 +6,7 @@
   <title>BF-5 Worker Board — Admin</title>
   <style>
     :root { --bg:#eaeded; --card:#fff; --dark:#131921; --mid:#232f3e; --orange:#ff9900; --border:#cbd5e1; --text:#0f172a; --muted:#475569; }
-    * { box-sizing:border-box; margin:0; padding:0; }
+   * { box-sizing:border-box; margin:0; padding:0; }
     body { font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); padding-bottom:44px; }
     .hdr { background:var(--mid); color:#fff; padding:12px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-bottom:3px solid var(--orange); }
     .hdr h1 { font-size:16px; font-weight:800; color:var(--orange); }
@@ -319,6 +319,20 @@
       return 'R' + maxNum;
     }
 
+    function dedupeJobsText(jobsStr) {
+  const seen = new Set();
+  return String(jobsStr || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+    .filter(item => {
+      const key = item.toLowerCase().replace(/\s+/g, ' ');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(', ');
+}
     function freqLabel(freq, week) {
       if (Number(freq) === 4) return 'Every Week';
       if (Number(freq) === 2) return `Alt Weeks (W${week})`;
@@ -373,7 +387,7 @@
       const day = document.getElementById('tf-day').value;
       const frequency = parseInt(document.getElementById('tf-freq').value, 10);
       const startingWeek = parseInt(document.getElementById('tf-week').value, 10);
-      const jobs = (document.getElementById('tf-jobs').value || '').trim();
+      const jobs = dedupeJobsText(document.getElementById('tf-jobs').value);
       let id = (document.getElementById('tf-id').value || '').trim();
 
       if (!jobs) {
