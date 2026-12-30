@@ -205,6 +205,7 @@
       <li><a href="#sec10">10. Step 7 — Compliance, Reason Codes, Gemini OCR &amp; Mobile Polish</a><span>Sec 10</span></li>
       <li><a href="#sec11">11. History Archives, 7-Day Backlog &amp; Analytics</a><span>Sec 11</span></li>
       <li><a href="#sec12">12. Offline Queue, Conflict Guard, Backup/Restore &amp; Shift SOP</a><span>Sec 12</span></li>
+      <li><a href="#sec13">13. Mobile App Installation (PWA) &amp; Cloud Sync Setup</a><span>Sec 13</span></li>
     </ul>
   </section>
 
@@ -333,6 +334,53 @@
       </tbody>
     </table>
     <div class="callout info"><strong>Queue &amp; Conflict Handling:</strong> Offline <code>saveSession</code> and <code>saveHistory</code> writes queue in <code>bf5_sync_queue</code> (up to 8 retries) and replay on reconnect. Before pushing, <code>updatedAt</code> and <code>deviceId</code> are checked to warn on concurrent edits from another device.</div>
+  </section>
+
+  <section class="page page-break" id="sec13">
+    <h2>13. Mobile App Installation (PWA) &amp; Cloud Sync Setup</h2>
+    <p>Follow this one-time setup on any Android phone (Chrome) to install the BF-5 Worker Board as a home-screen app and connect it to the live Google Apps Script cloud backend.</p>
+
+    <h3>13.1 Cloud Sync Credentials</h3>
+    <table>
+      <thead><tr><th>Setting</th><th>Value to Enter</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Google Apps Script Web App URL</strong></td><td><code style="word-break:break-all;">https://script.google.com/macros/s/AKfycbw96VydZ4voO43IA4PnTXSXSzL5A9gcCYQWb1w_S5F807KUroZnfnTKHDAUIY3BpH3x/exec</code></td></tr>
+        <tr><td><strong>Access PIN</strong></td><td><code>2623</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>13.2 Step-by-Step: Install on Mobile (Android Chrome)</h3>
+    <ol>
+      <li>Open <strong>Google Chrome</strong> on your phone and go to <code>https://priyabratajspl-ops.github.io/bf5-worker-board/</code>.</li>
+      <li>Wait for Step 1 (<strong>Attendance</strong>) to finish loading.</li>
+      <li>Tap the <strong>⋮ (Menu)</strong> icon at the top-right corner of Chrome.</li>
+      <li>Tap <strong>Add to Home screen</strong> (or <strong>Install app</strong>).</li>
+      <li>Confirm the name (e.g., <strong>BF5 Worker Board</strong>) and tap <strong>Install</strong> / <strong>Add</strong>.</li>
+      <li>Open the app from your new home-screen icon.</li>
+    </ol>
+
+    <h3>13.3 Step-by-Step: Enable Live Cloud Sync</h3>
+    <ol>
+      <li>In the top header bar, tap <strong>⋯ More</strong>.</li>
+      <li>Tap <strong>☁ Cloud</strong>.</li>
+      <li>Paste the <strong>Google Apps Script Web App URL</strong> shown in Section 13.1 above, then tap <strong>OK</strong>.</li>
+      <li>Enter the <strong>Access PIN</strong> (<code>2623</code>), then tap <strong>OK</strong>.</li>
+      <li>Reload the page (pull down to refresh or close and reopen the app).</li>
+      <li>Verify the top-right status pill changes from <strong>☁ Local Only</strong> to green <strong>☁ Synced</strong>. Your current shift attendance, deployments, and tasks will pull automatically.</li>
+    </ol>
+
+    <div class="callout info">
+      <strong>If It Still Shows <code>☁ Local Only</code> or Loads an Old Version:</strong>
+      <ol style="margin-top:6px;margin-bottom:0">
+        <li>In Chrome, tap the <strong>tune / lock icon</strong> on the left side of the address bar → <strong>Site settings</strong> → <strong>Delete data / Clear &amp; reset</strong>.</li>
+        <li>Reopen <code>https://priyabratajspl-ops.github.io/bf5-worker-board/</code> so the latest <code>sw.js</code> registers cleanly.</li>
+        <li>Repeat <strong>Section 13.3</strong> (because clearing site data resets the saved Cloud URL and PIN on that phone).</li>
+      </ol>
+    </div>
+
+    <div class="callout warn">
+      <strong>Security Note:</strong> Because this URL and PIN grant read/write access to the BF-5 Electrical shift roster and history, share this manual only with authorized BF-5 Electrical supervisors and engineers.
+    </div>
   </section>
 
 </div>
