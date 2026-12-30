@@ -3945,8 +3945,35 @@ function toggleTaskPopup(btn){
   }
 }
 
-document.addEventListener('click',function(e){if(!e.target.closest('.task-badge')&&!e.target.closest('.task-popup'))document.querySelectorAll('.task-popup.show').forEach(p=>{p.classList.remove('show');p.style.top='';p.style.left='';});});
-window.addEventListener('scroll',function(){document.querySelectorAll('.task-popup.show').forEach(p=>{p.classList.remove('show');p.style.top='';p.style.left='';});},true);
+let _popupScrollbarDrag = false;
+document.addEventListener('mousedown', function(e) {
+  if (e.target && e.target.closest && e.target.closest('.task-popup')) {
+    _popupScrollbarDrag = true;
+  }
+}, true);
+document.addEventListener('mouseup', function() {
+  if (_popupScrollbarDrag) setTimeout(() => { _popupScrollbarDrag = false; }, 0);
+}, true);
+document.addEventListener('click', function(e) {
+  if (_popupScrollbarDrag) return;
+  if (!e.target.closest('.task-badge') && !e.target.closest('.task-popup')) {
+    document.querySelectorAll('.task-popup.show').forEach(p => {
+      p.classList.remove('show');
+      p.style.top = '';
+      p.style.left = '';
+      p.style.right = '';
+    });
+  }
+});
+window.addEventListener('scroll', function(e) {
+  if (e.target && e.target.closest && e.target.closest('.task-popup')) return;
+  document.querySelectorAll('.task-popup.show').forEach(p => {
+    p.classList.remove('show');
+    p.style.top = '';
+    p.style.left = '';
+    p.style.right = '';
+  });
+}, true);
 
 function resetBoard(){
   if(!confirm('Reset all deployments and moves? This will restore the board to its initial state based on attendance.'))return;
@@ -5326,7 +5353,7 @@ async function initApp(){
     }
     loaded = true;
   }
-
+var WORKFORCE_MASTER_MAP = {"ABHIK MONDAL": {"skill": "SUPERVISOR", "contractor": ""}, "ABHIMANYU SAHU": {"skill": "SUPERVISOR", "contractor": ""}, "ANIL BAG": {"skill": "UNSKILLED", "contractor": "PTECH"}, "BENUDHAR NAIK": {"skill": "EXECUTIVE", "contractor": ""}, "BIBHUTI BHUSAN SAHU": {"skill": "SKILLED", "contractor": "PTECH"}, "BIJAY ORAM": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "BIKASH KUMAR PATRA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "BIKRAM LAKRA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "BISWANATH BEHERA": {"skill": "SUPERVISOR", "contractor": "PTECH"}, "DAVID BARJO": {"skill": "UNSKILLED", "contractor": "PTECH"}, "DEBAJYOTI BEHERA": {"skill": "SUPERVISOR", "contractor": "PTECH"}, "DEEPAK": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "GANGADHAR ORAM": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "GOBINDA DALABEHERA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "GOBINDA SOREN": {"skill": "UNSKILLED", "contractor": "PTECH"}, "HANNA BISWASI GUDIA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "KALINGA BEHERA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "KATRINA KANDULONA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "KHIROD CHANDRA PANDA": {"skill": "SUPERVISOR", "contractor": ""}, "MAHESWAR MAHANTA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "MAHESWAR MISHRA": {"skill": "SUPERVISOR", "contractor": ""}, "MAHESWAR SINGH": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "MALAY KUMAR SHAW": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "MANOJ KANDULONA": {"skill": "EXECUTIVE", "contractor": ""}, "MINAKETAN DALNAIK": {"skill": "SUPERVISOR", "contractor": ""}, "MOHAN KUMAR BEHERA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "MUKESH LAKRA": {"skill": "SUPERVISOR", "contractor": ""}, "MUNDU HEMROM": {"skill": "UNSKILLED", "contractor": "PTECH"}, "NARAYAN SAHOO": {"skill": "SKILLED", "contractor": "PTECH"}, "NEELAKANTHA BEHERA": {"skill": "SUPERVISOR", "contractor": ""}, "NIRAJ KUMAR": {"skill": "SUPERVISOR", "contractor": ""}, "NIRANJAN YADAV": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "PITAMBAR JENA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "PRADEEP JENA": {"skill": "SKILLED", "contractor": "PTECH"}, "PRADEEP NAYAK": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "PRADHAN MURMU": {"skill": "SUPERVISOR", "contractor": ""}, "PRASANJIT BEHERA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "PRIYABRATA SAHOO": {"skill": "EXECUTIVE", "contractor": ""}, "PUNIT MOHATO": {"skill": "SUPERVISOR", "contractor": ""}, "RAJEN LAKRA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "RAJU DORA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "RANJAN KUMAR MAHANTA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "ROBIN XALXO": {"skill": "SUPERVISOR", "contractor": ""}, "SAMEER JENA": {"skill": "SUPERVISOR", "contractor": ""}, "SAROJ KUMAR SINGH": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SATYABRATA KHUNTIA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SHANTI JOJO": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SIBARAM PANDA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SIDDHANT KUMAR PAL": {"skill": "EXECUTIVE", "contractor": ""}, "SITARAM PRADHAN": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SMRUTI RANJAN CHOUDHARY": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SUMITRA DAS": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SURYAKANTA MAHAKUD": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SUSHANTA KUANR": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SUSHIL SETHI": {"skill": "SUPERVISOR", "contractor": ""}, "TAPAN PARAMANIK": {"skill": "SKILLED", "contractor": "PTECH"}, "VIVEK KUMAR TEJAN": {"skill": "EXECUTIVE", "contractor": ""}, "AZAD BADAIK": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SONU SINGH": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "RAKESH SINGH": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "PRAMOD SINGH": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SUSANTA KUMAR BARIK": {"skill": "EXECUTIVE", "contractor": ""}, "RAJBIR TOPPO": {"skill": "UNSKILLED", "contractor": "PTECH"}, "CHITRA TANTI": {"skill": "UNSKILLED", "contractor": "PTECH"}, "S R SATRUSAL": {"skill": "SUPERVISOR", "contractor": ""}, "SHIBA SHAKTI SINGH": {"skill": "UNSKILLED", "contractor": "PTECH"}, "NARESH SANDIL": {"skill": "UNSKILLED", "contractor": "PTECH"}, "MANISH KUMAR SOY": {"skill": "UNSKILLED", "contractor": "PTECH"}, "MOHAMMED REHMAN": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "PANKAJ SAMANT": {"skill": "UNSKILLED", "contractor": "PTECH"}, "BUDHU RAM BHUMIJ": {"skill": "UNSKILLED", "contractor": "PTECH"}, "NIRANJAN NAYAK": {"skill": "SEMISKILLED", "contractor": "PTECH"}};
   syncWorkersWithMaster_();
 
   // Build areasData from groups + workers (matching frontend structure)
@@ -5879,7 +5906,6 @@ async function loadAnalytics(days) {
 
 
 // ===== STEP 1+2: PDF-ONLY MANPOWER BREAKDOWN (Workforce_Master) =====
-var WORKFORCE_MASTER_MAP = {"ABHIK MONDAL": {"skill": "SUPERVISOR", "contractor": ""}, "ABHIMANYU SAHU": {"skill": "SUPERVISOR", "contractor": ""}, "ANIL BAG": {"skill": "UNSKILLED", "contractor": "PTECH"}, "BENUDHAR NAIK": {"skill": "EXECUTIVE", "contractor": ""}, "BIBHUTI BHUSAN SAHU": {"skill": "SKILLED", "contractor": "PTECH"}, "BIJAY ORAM": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "BIKASH KUMAR PATRA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "BIKRAM LAKRA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "BISWANATH BEHERA": {"skill": "SUPERVISOR", "contractor": "PTECH"}, "DAVID BARJO": {"skill": "UNSKILLED", "contractor": "PTECH"}, "DEBAJYOTI BEHERA": {"skill": "SUPERVISOR", "contractor": "PTECH"}, "DEEPAK": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "GANGADHAR ORAM": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "GOBINDA DALABEHERA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "GOBINDA SOREN": {"skill": "UNSKILLED", "contractor": "PTECH"}, "HANNA BISWASI GUDIA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "KALINGA BEHERA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "KATRINA KANDULONA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "KHIROD CHANDRA PANDA": {"skill": "SUPERVISOR", "contractor": ""}, "MAHESWAR MAHANTA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "MAHESWAR MISHRA": {"skill": "SUPERVISOR", "contractor": ""}, "MAHESWAR SINGH": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "MALAY KUMAR SHAW": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "MANOJ KANDULONA": {"skill": "EXECUTIVE", "contractor": ""}, "MINAKETAN DALNAIK": {"skill": "SUPERVISOR", "contractor": ""}, "MOHAN KUMAR BEHERA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "MUKESH LAKRA": {"skill": "SUPERVISOR", "contractor": ""}, "MUNDU HEMROM": {"skill": "UNSKILLED", "contractor": "PTECH"}, "NARAYAN SAHOO": {"skill": "SKILLED", "contractor": "PTECH"}, "NEELAKANTHA BEHERA": {"skill": "SUPERVISOR", "contractor": ""}, "NIRAJ KUMAR": {"skill": "SUPERVISOR", "contractor": ""}, "NIRANJAN YADAV": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "PITAMBAR JENA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "PRADEEP JENA": {"skill": "SKILLED", "contractor": "PTECH"}, "PRADEEP NAYAK": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "PRADHAN MURMU": {"skill": "SUPERVISOR", "contractor": ""}, "PRASANJIT BEHERA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "PRIYABRATA SAHOO": {"skill": "EXECUTIVE", "contractor": ""}, "PUNIT MOHATO": {"skill": "SUPERVISOR", "contractor": ""}, "RAJEN LAKRA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "RAJU DORA": {"skill": "UNSKILLED", "contractor": "PTECH"}, "RANJAN KUMAR MAHANTA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "ROBIN XALXO": {"skill": "SUPERVISOR", "contractor": ""}, "SAMEER JENA": {"skill": "SUPERVISOR", "contractor": ""}, "SAROJ KUMAR SINGH": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SATYABRATA KHUNTIA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SHANTI JOJO": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SIBARAM PANDA": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SIDDHANT KUMAR PAL": {"skill": "EXECUTIVE", "contractor": ""}, "SITARAM PRADHAN": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SMRUTI RANJAN CHOUDHARY": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SUMITRA DAS": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SURYAKANTA MAHAKUD": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SUSHANTA KUANR": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "SUSHIL SETHI": {"skill": "SUPERVISOR", "contractor": ""}, "TAPAN PARAMANIK": {"skill": "SKILLED", "contractor": "PTECH"}, "VIVEK KUMAR TEJAN": {"skill": "EXECUTIVE", "contractor": ""}, "AZAD BADAIK": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SONU SINGH": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "RAKESH SINGH": {"skill": "SEMISKILLED", "contractor": "PTECH"}, "PRAMOD SINGH": {"skill": "UNSKILLED", "contractor": "PTECH"}, "SUSANTA KUMAR BARIK": {"skill": "EXECUTIVE", "contractor": ""}, "RAJBIR TOPPO": {"skill": "UNSKILLED", "contractor": "PTECH"}, "CHITRA TANTI": {"skill": "UNSKILLED", "contractor": "PTECH"}, "S R SATRUSAL": {"skill": "SUPERVISOR", "contractor": ""}, "SHIBA SHAKTI SINGH": {"skill": "UNSKILLED", "contractor": "PTECH"}, "NARESH SANDIL": {"skill": "UNSKILLED", "contractor": "PTECH"}, "MANISH KUMAR SOY": {"skill": "UNSKILLED", "contractor": "PTECH"}, "MOHAMMED REHMAN": {"skill": "UNSKILLED", "contractor": "RK ENTERPRISE"}, "PANKAJ SAMANT": {"skill": "UNSKILLED", "contractor": "PTECH"}, "BUDHU RAM BHUMIJ": {"skill": "UNSKILLED", "contractor": "PTECH"}, "NIRANJAN NAYAK": {"skill": "SEMISKILLED", "contractor": "PTECH"}};
 
 function updatePdfManpowerBreakdown() {
   var box = document.getElementById('pdfManpowerBreakdown');
@@ -6066,8 +6092,10 @@ var WM_NAME_ALIASES_ = {
 function normalizeMasterName_(name) {
   if (!name) return name;
   var u = String(name).trim().toUpperCase();
-  if (WM_NAME_ALIASES_[u]) return WM_NAME_ALIASES_[u];
-  if (typeof WORKFORCE_MASTER_MAP !== 'undefined' && WORKFORCE_MASTER_MAP[u]) return u;
+  var aliases = (typeof WM_NAME_ALIASES_ !== 'undefined' && WM_NAME_ALIASES_) || {};
+  if (Object.prototype.hasOwnProperty.call(aliases, u)) return aliases[u];
+  var master = (typeof WORKFORCE_MASTER_MAP !== 'undefined' && WORKFORCE_MASTER_MAP) || {};
+  if (Object.prototype.hasOwnProperty.call(master, u)) return u;
   return u;
 }
 
@@ -7463,15 +7491,18 @@ var DEFAULT_WM_ALIASES_ = {
 };
 
 (function loadSavedAliases_() {
+  var merged = Object.assign({}, DEFAULT_WM_ALIASES_);
   try {
     var saved = JSON.parse(localStorage.getItem('bf5_wm_aliases') || 'null');
     if (saved && typeof saved === 'object') {
-      WM_NAME_ALIASES_ = Object.assign({}, DEFAULT_WM_ALIASES_, saved);
-    } else {
-      WM_NAME_ALIASES_ = Object.assign({}, DEFAULT_WM_ALIASES_);
+      merged = Object.assign(merged, saved);
     }
-  } catch (e) {
-    WM_NAME_ALIASES_ = Object.assign({}, DEFAULT_WM_ALIASES_);
+  } catch (e) {}
+  if (typeof WM_NAME_ALIASES_ !== 'undefined' && WM_NAME_ALIASES_ && typeof WM_NAME_ALIASES_ === 'object') {
+    Object.keys(WM_NAME_ALIASES_).forEach(function (k) { delete WM_NAME_ALIASES_[k]; });
+    Object.assign(WM_NAME_ALIASES_, merged);
+  } else {
+    window.WM_NAME_ALIASES_ = merged;
   }
 })();
 
