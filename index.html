@@ -9328,82 +9328,143 @@ const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP
 </script>
 <script>
 (function () {
-  var IDLE_MS = 30 * 60 * 1000; // 30 minutes
-  var idleTimer = null;
+  var IDLE_SECONDS = 30 * 60; // 30:00 countdown
+  var remainingSec = IDLE_SECONDS;
+  var countdownInterval = null;
   var autoLocking = false;
 
-  function isViewerLocked_() {
-    var btn = document.getElementById('roleLockBtn');
-    if (btn && /viewer/i.test(btn.textContent || '') && btn.classList.contains('locked')) {
-      return true;
-    }
-    if (typeof window.isViewerMode === 'boolean') return window.isViewerMode;
-    if (typeof window.viewerMode === 'boolean') return window.viewerMode;
-    return localStorage.getItem('bf5_viewer_locked') === '1';
+  function isInEditMode_() {
+    return document.body.classList.contains('viewer-mode') === false &&
+      sessionStorage.getItem('bf5_edit_mode') === '1';
   }
 
-  function engageViewerLock_() {
-    if (isViewerLocked_()) return;
-    if (typeof window.setRoleLockMode === 'function') {
-      window.setRoleLockMode(true);
+  function formatCountdown_(sec) {
+    var s = Math.max(0, sec | 0);
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+
+  function ensureCountdownChip_() {
+    var chip = document.getElementById('idleCountdownChip');
+    if (chip) return chip;
+    chip = document.createElement('span');
+    chip.id = 'idleCountdownChip';
+    chip.className = 'topbar-r';
+    chip.style.cssText = 'font-variant-numeric:tabular-nums;font-weight:800;cursor:default;white-space:nowrap;';
+    chip.title = 'Auto-lock countdown while in Shift Incharge (Edit) mode';
+
+    var lockBtn = document.getElementById('roleLockBtn');
+    if (lockBtn && lockBtn.parentNode) {
+      lockBtn.parentNode.insertBefore(chip, lockBtn.nextSibling);
+    } else {
+      var r1 = document.querySelector('.topbar-row1');
+      if (r1) r1.appendChild(chip);
+    }
+    return chip;
+  }
+
+  function syncCountdownUI_() {
+    var chip = ensureCountdownChip_();
+    if (!isInEditMode_()) {
+      chip.textContent = '🔒 Locked';
+      chip.style.color = '#fca5a5';
       return;
     }
-    if (typeof window.toggleRoleLockMode === 'function') {
-      window.toggleRoleLockMode();
-      if (isViewerLocked_()) return;
-    }
-    var btn = document.getElementById('roleLockBtn');
-    if (btn) btn.click();
-    try { localStorage.setItem('bf5_viewer_locked', '1'); } catch (e) {}
+    chip.textContent = '⏱ ' + formatCountdown_(remainingSec);
+    chip.style.color = remainingSec <= 60 ? '#fbbf24' : '#86efac';
   }
 
-  async function saveAndLock_() {
-    if (autoLocking || isViewerLocked_()) return;
+  function forceViewerLockNow_() {
+    sessionStorage.setItem('bf5_edit_mode', '0');
+    try { localStorage.setItem('bf5_viewer_locked', '1'); } catch (e) {}
+    document.body.classList.add('viewer-mode');
+
+    var btn = document.getElementById('roleLockBtn');
+    if (btn) {
+      btn.className = 'role-lock-btn is-viewer topnav-btn back';
+      btn.textContent = '🔒 Viewer Mode';
+      btn.title = 'Read-only mode. Click and enter PIN to unlock edits';
+    }
+    if (typeof window.dockHeaderControls_ === 'function') {
+      window.dockHeaderControls_();
+    }
+    syncCountdownUI_();
+  }
+
+  async function saveAndAutoLock_() {
+    if (autoLocking) return;
     autoLocking = true;
+    remainingSec = 0;
+    syncCountdownUI_();
     try {
       if (typeof window.saveLocalState === 'function') {
         try { window.saveLocalState(); } catch (e) {}
       }
       if (typeof window.saveSession === 'function') {
-        try { await window.saveSession(); } catch (e) {}
+        try { await window.saveSession({ force: true }); } catch (e) {}
       }
-      engageViewerLock_();
-      if (typeof window.dockHeaderControls_ === 'function') {
-        window.dockHeaderControls_();
-      }
+      forceViewerLockNow_();
       if (typeof showToast === 'function') {
-        showToast('Idle 30 min: work saved & switched to Viewer Mode');
+        showToast('⏱ 00:00 — Saved & locked to Viewer Mode');
       }
     } finally {
       autoLocking = false;
     }
   }
 
-  function resetIdleTimer_() {
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(saveAndLock_, IDLE_MS);
+  function resetIdleCountdown_() {
+    remainingSec = IDLE_SECONDS;
+    syncCountdownUI_();
+  }
+
+  function startCountdownLoop_() {
+    if (countdownInterval) clearInterval(countdownInterval);
+    countdownInterval = setInterval(function () {
+      if (!isInEditMode_()) {
+        remainingSec = IDLE_SECONDS;
+        syncCountdownUI_();
+        return;
+      }
+      remainingSec -= 1;
+      if (remainingSec <= 0) {
+        saveAndAutoLock_();
+      } else {
+        syncCountdownUI_();
+      }
+    }, 1000);
   }
 
   ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'].forEach(function (ev) {
-    document.addEventListener(ev, resetIdleTimer_, { passive: true });
+    document.addEventListener(ev, resetIdleCountdown_, { passive: true });
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) {
-      resetIdleTimer_();
+    if (!document.hidden && isInEditMode_()) {
+      syncCountdownUI_();
     }
   });
 
-  window.registerHelpFeature && window.registerHelpFeature({
-    id: 'idle_autosave_autolock',
-    title: '30-Minute Idle Auto-Save & Auto-Lock',
-    step: 'Global',
-    category: 'Security',
-    summary: 'Automatically saves the active session (or queues it offline) and locks into Viewer Mode after 30 minutes of inactivity.',
-    howTo: 'Any tap, keystroke, or scroll resets the timer; re-enter your PIN to leave Viewer Mode.'
+  document.addEventListener('DOMContentLoaded', function () {
+    ensureCountdownChip_();
+    syncCountdownUI_();
+    startCountdownLoop_();
   });
 
-  resetIdleTimer_();
+  document.addEventListener('click', function () {
+    setTimeout(syncCountdownUI_, 50);
+  }, true);
+
+  window.registerHelpFeature && window.registerHelpFeature({
+    id: 'idle_autosave_autolock',
+    title: '30-Minute Live Countdown Auto-Save & Auto-Lock',
+    step: 'Global',
+    category: 'Security',
+    summary: 'Counts down 30:00 to 00:00 while in Edit mode, then saves the session and locks back to Viewer Mode without prompting.',
+    howTo: 'Any activity resets the timer; watch the ⏱ MM:SS badge next to the lock button.'
+  });
+
+  startCountdownLoop_();
 })();
 </script>
 <script>
@@ -9595,6 +9656,156 @@ const rec = (typeof WORKFORCE_MASTER_MAP !== 'undefined') ? WORKFORCE_MASTER_MAP
       return origOpenBl.apply(this, arguments);
     };
   }
+})();
+</script>
+<style>
+  #v7 .comp-item {
+    align-items: flex-start !important;
+    flex-wrap: wrap !important;
+  }
+  #v7 .comp-item .ci-name {
+    min-width: 220px;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+  #v7 .comp-remark-btn {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    text-align: left !important;
+    max-width: 340px;
+    flex: 1 1 220px;
+    line-height: 1.38 !important;
+  }
+  #v7 .comp-remark-editor-wrap {
+    flex: 1 1 100%;
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  #v7 .comp-remark-textarea {
+    width: 100%;
+    min-height: 64px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 2px solid var(--amz-orange, #ff9900);
+    background: var(--amz-card, #fff);
+    color: var(--amz-text, #0f172a);
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.45;
+    resize: vertical;
+    outline: none;
+  }
+  #v7 .comp-remark-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+  @media screen and (max-width: 768px) {
+    #v7 .comp-remark-btn {
+      max-width: 100% !important;
+      flex: 1 1 100% !important;
+    }
+  }
+</style>
+<script>
+(function () {
+  function normalizeRemarkButtons_() {
+    document.querySelectorAll('#v7 .comp-remark-btn').forEach(function (btn) {
+      btn.style.whiteSpace = 'normal';
+      btn.style.wordBreak = 'break-word';
+      btn.style.overflowWrap = 'anywhere';
+      btn.style.textAlign = 'left';
+    });
+  }
+
+  window.editComplianceRemark = function (key) {
+    var btn = document.querySelector('#v7 .comp-remark-btn[onclick*="\'' + key + '\'"]');
+    var row = btn ? btn.closest('.comp-item') : null;
+    if (!row) return;
+
+    var existing = row.querySelector('.comp-remark-editor-wrap');
+    if (existing) {
+      var taExisting = existing.querySelector('textarea');
+      if (taExisting) taExisting.focus();
+      return;
+    }
+
+    var current = (typeof complianceRemarks !== 'undefined' && complianceRemarks[key]) || '';
+    var wrap = document.createElement('div');
+    wrap.className = 'comp-remark-editor-wrap';
+
+    var ta = document.createElement('textarea');
+    ta.className = 'comp-remark-textarea';
+    ta.value = current;
+    ta.placeholder = 'Write remark (Enter to save, Shift+Enter for new line)...';
+
+    var actions = document.createElement('div');
+    actions.className = 'comp-remark-actions';
+
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'bf active';
+    saveBtn.textContent = 'Save Remark';
+
+    var clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'bf';
+    clearBtn.textContent = 'Clear';
+
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'bf';
+    cancelBtn.textContent = 'Cancel';
+
+    function commit(val) {
+      var cleaned = String(val || '').trim();
+      if (typeof complianceRemarks !== 'undefined') {
+        if (cleaned) complianceRemarks[key] = cleaned;
+        else delete complianceRemarks[key];
+      }
+      if (typeof scheduleSessionSave === 'function') scheduleSessionSave();
+      if (typeof renderCompliance === 'function' && curStep === 7) renderCompliance();
+      if (typeof showToast === 'function') {
+        showToast(cleaned ? '💬 Remark saved' : '🗑 Remark cleared');
+      }
+    }
+
+    saveBtn.onclick = function () { commit(ta.value); };
+    clearBtn.onclick = function () { commit(''); };
+    cancelBtn.onclick = function () {
+      wrap.remove();
+      if (btn) btn.style.display = '';
+    };
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        commit(ta.value);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelBtn.click();
+      }
+    });
+
+    actions.append(cancelBtn, clearBtn, saveBtn);
+    wrap.append(ta, actions);
+    if (btn) btn.style.display = 'none';
+    row.appendChild(wrap);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  };
+
+  if (typeof renderCompliance === 'function') {
+    var origRenderComp = renderCompliance;
+    window.renderCompliance = function () {
+      origRenderComp.apply(this, arguments);
+      normalizeRemarkButtons_();
+    };
+  }
+  document.addEventListener('DOMContentLoaded', normalizeRemarkButtons_);
 })();
 </script>
 </body>
