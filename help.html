@@ -202,7 +202,7 @@
       <li><a href="#sec7">7. Steps 3 &amp; 4 — RSP &amp; Contract Supervisor Boards</a><span>Sec 7</span></li>
       <li><a href="#sec8">8. Step 5 — Daily Tasks, Adhoc Jobs, Voice Dictation &amp; Escalations</a><span>Sec 8</span></li>
       <li><a href="#sec9">9. Step 6 — Summary, QR Deep Links, Remarks, Exports &amp; A4 PDF</a><span>Sec 9</span></li>
-      <li><a href="#sec10">10. Step 7 — Compliance, Reason Codes, Gemini OCR &amp; Mobile Polish</a><span>Sec 10</span></li>
+      <li><a href="#sec10">10. Step 7 — Compliance, Reason Codes, Wrapped Remarks &amp; Gemini OCR</a><span>Sec 10</span></li>
       <li><a href="#sec11">11. History Archives, 7-Day Backlog &amp; Analytics</a><span>Sec 11</span></li>
       <li><a href="#sec12">12. Offline Queue, Conflict Guard, Backup/Restore &amp; Shift SOP</a><span>Sec 12</span></li>
       <li><a href="#sec13">13. Mobile App Installation (PWA) &amp; Cloud Sync Setup</a><span>Sec 13</span></li>
@@ -236,8 +236,8 @@
     <div class="callout warn"><strong>Operational Caveat:</strong> Client-side PIN checks protect against accidental or casual schedule edits on shared shop-floor terminals; they do not replace server-side authentication on static GitHub Pages files.</div>
     <h3>2.2 Viewer Mode &amp; Role Guard</h3>
     <p>By default, <code>viewer-mode</code> is active until unlocked with the PIN in <code>sessionStorage</code>. The guard wraps mutation functions (<code>tapS</code>, <code>tapU</code>, <code>tapRSP</code>, <code>tAtt</code>, <code>mAll</code>, <code>toggleF</code>, board removals, remarks, <code>addTask</code>, <code>submitAddTask</code>, <code>editTask</code>, <code>submitEditTask</code>, <code>removeTask</code>, <code>submitRemoveTask</code>, compliance toggles, and roster CRUD) and intercepts <code>dragstart</code>/<code>drop</code>.</p>
-    <h3>2.3 30-Minute Idle Auto-Save &amp; Auto-Lock</h3>
-    <p>Pointer, keyboard, touch, scroll, and input events reset a 30-minute timer. On expiry, the app attempts local/session save and returns to Viewer Mode so unattended screens do not remain editable.</p>
+    <h3>2.3 45-Minute Live Countdown Auto-Save &amp; Auto-Lock</h3>
+    <p>While in <strong>Shift Incharge (Edit)</strong> mode, a live countdown badge (<code>⏱ 45:00</code>) appears next to the lock button on desktop/laptop screens and ticks down to <code>00:00</code>. Pointer, keyboard, touch, scroll, and input events reset the timer back to <strong>45 minutes</strong>. When it hits <code>00:00</code>, the app automatically saves the session and locks directly back into <strong>🔒 Viewer Mode</strong> without prompting for a PIN.</p>
   </section>
 
   <section class="page page-break" id="sec3">
@@ -305,10 +305,11 @@
   </section>
 
   <section class="page page-break" id="sec10">
-    <h2>10. Step 7 — Compliance, Reason Codes, Gemini OCR &amp; Mobile Polish</h2>
+    <h2>10. Step 7 — Compliance, Reason Codes, Wrapped Remarks &amp; Gemini OCR</h2>
     <ul>
       <li><strong>Status Toggles:</strong> Mark each row <strong>✓ Complied</strong>, <strong>⏳ In Progress</strong>, or <strong>✗ Missed</strong>, or use <strong>✓ Mark All</strong> per group or globally.</li>
-      <li><strong>Root-Cause Codes &amp; Remarks:</strong> Open items display <code>REASON_CODES_</code> (Manpower Shortage, Time Shortage, Spare Unavailable, Permit/Shutdown Delay, Carried to Next Shift, Equipment/Tool Fault, Weather/Site Access), and every row includes a <strong>💬 Remark</strong> button.</li>
+      <li><strong>Root-Cause Codes:</strong> Open items display <code>REASON_CODES_</code> (Manpower Shortage, Time Shortage, Spare Unavailable, Permit/Shutdown Delay, Carried to Next Shift, Equipment/Tool Fault, Weather/Site Access).</li>
+      <li><strong>Wrapped Multi-Line Remarks:</strong> Every row includes a <strong>💬 Remark</strong> button that wraps long text cleanly across lines on both desktop and mobile. Clicking it opens an inline multi-line <code>textarea</code> (press <strong>Enter</strong> to save, <strong>Shift+Enter</strong> for a new line, or <strong>Esc</strong> to cancel).</li>
       <li><strong>Mobile Layout (&lt;= 768px):</strong> <code>#v7 .comp-summary</code> switches to a 3-column grid with a full-width progress bar, and <code>#v7 .comp-item</code> stacks vertically so status toggles and the Remark button stay visible without horizontal clipping.</li>
       <li><strong>Gemini Photo OCR:</strong> Sends a logbook photo to <code>gemini-2.5-flash</code> using <code>bf5_gemini_key</code> and opens <code>#ocrReviewModal</code> for area, task, and status verification before applying.</li>
     </ul>
@@ -318,8 +319,8 @@
     <h2>11. History Archives, 7-Day Backlog &amp; Analytics</h2>
     <ul>
       <li><strong>📖 History:</strong> Browse saved dates and switch between <em>Worker → Group</em>, <em>Area → Tasks</em>, and <em>Compliance</em> (with reason codes and remarks).</li>
-      <li><strong>🔁 Backlog (7d):</strong> Filter all open items or <code>3d+ Escalated</code> items and add them to today's tasks as <code>[CARRY-FWD]</code>.</li>
-      <li><strong>📊 Analytics:</strong> Inspect 7-day and 30-day execution trend SVGs, status donuts, zone compliance bars, RK vs. PTECH man-days, top-10 repeat faults, absenteeism heatmaps, and rotation summaries.</li>
+      <li><strong>🔁 Backlog (7d) &amp; Pending Job List:</strong> Uses the cloud-aware <code>fetchHistoryRecordsForAnalytics_(7)</code> helper so GitHub Pages and mobile sessions scan up to 7 days of Cloud + local history. Filter all open items or <code>3d+ Escalated</code> items, add them to today's tasks as <code>[CARRY-FWD]</code>, or use the built-in toolbar to <strong>📋 Copy Pending List</strong> (WhatsApp-ready), <strong>📊 Export CSV</strong> (Excel-ready), or <strong>🖨 Print Pending Sheet</strong>.</li>
+      <li><strong>📊 Analytics:</strong> Uses <code>fetchHistoryRecordsForAnalytics_(days)</code> to pull all saved dates from Cloud and <code>bf5_local_history</code> for 7-day and 30-day execution trend SVGs, status donuts, zone compliance bars, RK vs. PTECH man-days, top-10 repeat faults, absenteeism heatmaps, and rotation summaries.</li>
     </ul>
   </section>
 
